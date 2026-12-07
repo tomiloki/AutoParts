@@ -21,6 +21,7 @@ E-commerce full-stack de repuestos automotrices con canal minorista (B2C), canal
 - Backoffice para productos, categorías, órdenes, pagos y usuarios, con métricas básicas.
 - Documentación de la API con OpenAPI (Swagger UI y ReDoc).
 - Logs estructurados en JSON y header `X-Request-ID` para trazar cada request.
+- Límite de intentos por IP en login y registro, y pedidos sin pagar que expiran a los 60 minutos.
 
 ## Estructura
 
