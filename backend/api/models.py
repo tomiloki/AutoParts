@@ -106,6 +106,9 @@ class Order(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, verbose_name=_("Usuario"))
     created_at = models.DateTimeField(auto_now_add=True, verbose_name=_("Fecha de pedido"))
     status = models.CharField(max_length=32, default=STATUS_PENDING, choices=STATUS_CHOICES)
+    # True: los precios de los items ya incluyen IVA (cliente final).
+    # False: los precios son netos y el IVA se suma al total (distribuidores).
+    prices_include_tax = models.BooleanField(default=False, verbose_name=_("Precios con IVA incluido"))
 
     class Meta:
         verbose_name = _("Pedido")

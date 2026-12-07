@@ -7,10 +7,11 @@ import { getCartItems, removeCartItem, updateCartItem } from '../services/cartSe
 import { createOrder } from '../services/orderService';
 import '../styles/cart.css';
 import ProductImage from '../components/ProductImage';
+import PriceSummary from '../components/PriceSummary';
+import { formatCLP, summarizeAmounts } from '../utils/pricing';
 
-// Precio unitario que paga el usuario (lista B2B si es distribuidor), calculado por el backend.
+// Precio unitario que paga el usuario (neto mayorista si es distribuidor), calculado por el backend.
 const unitPrice = (product) => Number(product.effective_price ?? product.price);
-const formatCLP = (value) => Math.round(value).toLocaleString('es-CL');
 
 export default function Cart() {
   const [items, setItems] = useState([]);
@@ -75,8 +76,8 @@ export default function Cart() {
     () => items.reduce((sum, item) => sum + item.quantity * unitPrice(item.product), 0),
     [items]
   );
-  const taxRate = 0.19;
-  const total = subtotal + subtotal * taxRate;
+  // Los distribuidores ven precios netos; el resto, precios con IVA incluido.
+  const amounts = summarizeAmounts(subtotal, !items.some((item) => item.product.is_b2b_price));
 
   if (loading) {
     return (
@@ -126,7 +127,7 @@ export default function Cart() {
                     <p className="item-name">{product.name}</p>
                     <p className="item-price">
                       ${formatCLP(unitPrice(product))}
-                      {product.is_b2b_price && <span className="item-price-tag"> · precio mayorista</span>}
+                      {product.is_b2b_price && <span className="item-price-tag"> · neto mayorista</span>}
                     </p>
                   </div>
                 </button>
@@ -182,9 +183,7 @@ export default function Cart() {
 
         <aside className="cart-summary-panel">
           <h2>Resumen</h2>
-          <p className="summary-subtotal">Subtotal: ${formatCLP(subtotal)} CLP</p>
-          <p className="summary-tax">IVA (19%): ${formatCLP(subtotal * taxRate)} CLP</p>
-          <p className="summary-total">Total: ${formatCLP(total)} CLP</p>
+          <PriceSummary amounts={amounts} lineClassName="summary-tax" totalClassName="summary-total" />
 
           <button
             type="button"

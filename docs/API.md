@@ -42,7 +42,10 @@
 
 Nota de comportamiento:
 - `POST /api/orders/` genera el pedido para pago, pero no vacia carrito ni descuenta stock aun.
-- El precio de cada item lo fija el backend al crear el pedido: lista B2B (`B2B_DISCOUNT_PERCENT`, 12% por defecto) para `distributor` y `admin`, precio normal para el resto. El carrito (`subtotal`) usa la misma regla.
+- El precio de cada item lo fija el backend al crear el pedido. El carrito (`subtotal`) usa la misma regla.
+  - Cliente final: precio de lista, que ya incluye IVA. El pedido queda con `prices_include_tax=true` y el total a pagar es la suma de los items.
+  - `distributor` y `admin`: precio mayorista neto, es decir, el precio de lista sin IVA con el descuento `B2B_DISCOUNT_PERCENT` (12% por defecto). El pedido queda con `prices_include_tax=false` y el IVA (19%) se suma al total.
+  - El pedido informa `net_amount`, `tax_amount` y `total_with_tax`; `total_with_tax` es el monto que se cobra en Webpay.
 - El descuento de stock y la conciliacion de carrito se ejecutan al confirmar `POST /api/webpay/commit/` autorizado.
 - Los pedidos sin pagar (`pendiente` o `pago_en_proceso`) se cancelan después de `ORDER_EXPIRATION_MINUTES` (60 por defecto). La expiración se aplica al consultar pedidos, pagos o métricas y al iniciar un pago; en producción también se puede programar `python manage.py expire_orders` con cron. Si Webpay confirma un cobro de un pedido ya cancelado, el backend lo reembolsa.
 

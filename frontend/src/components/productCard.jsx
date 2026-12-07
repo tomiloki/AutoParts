@@ -20,7 +20,7 @@ export default function ProductCard({ product }) {
     return Number(product.price);
   }, [product]);
 
-  const priceLabel = product.is_b2b_price ? 'Precio mayorista' : 'Precio';
+  const priceLabel = product.is_b2b_price ? 'Precio mayorista neto (+ IVA)' : 'Precio (IVA incluido)';
 
   const handleViewDetail = () => {
     navigate(`/product/${product.id}`);

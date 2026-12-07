@@ -26,11 +26,29 @@ def compute_total_with_tax(subtotal: Decimal, tax_rate: Decimal = TAX_RATE) -> D
     return quantize_clp(total)
 
 
+def net_from_gross(amount: Decimal, tax_rate: Decimal = TAX_RATE) -> Decimal:
+    return quantize_clp(Decimal(amount) / (Decimal("1") + tax_rate))
+
+
 def compute_b2b_price(price: Decimal, discount_percent: float) -> Decimal:
+    """Precio mayorista neto: el precio de lista incluye IVA y el mayorista se informa sin IVA."""
     discount_factor = Decimal("1") - (Decimal(str(discount_percent)) / Decimal("100"))
     if discount_factor < 0:
         discount_factor = Decimal("0")
-    return quantize_clp(Decimal(price) * discount_factor)
+    net_list_price = Decimal(price) / (Decimal("1") + TAX_RATE)
+    return quantize_clp(net_list_price * discount_factor)
+
+
+def compute_order_amounts(order) -> dict:
+    """Neto, IVA y total a pagar del pedido segun si sus precios ya incluyen IVA."""
+    items_total = compute_order_subtotal(order.items.all())
+    if order.prices_include_tax:
+        total = items_total
+        net = net_from_gross(total)
+    else:
+        net = items_total
+        total = compute_total_with_tax(net)
+    return {"net": net, "tax": total - net, "total": total}
 
 
 def has_b2b_pricing(user) -> bool:
@@ -38,7 +56,7 @@ def has_b2b_pricing(user) -> bool:
 
 
 def unit_price_for(product, user) -> Decimal:
-    """Precio unitario que paga el usuario: lista B2B para roles B2B, precio normal para el resto."""
+    """Precio unitario del usuario: neto mayorista para roles B2B, precio de lista con IVA para el resto."""
     if has_b2b_pricing(user):
         return compute_b2b_price(product.price, settings.B2B_DISCOUNT_PERCENT)
     return Decimal(product.price)

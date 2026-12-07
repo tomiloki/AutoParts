@@ -188,21 +188,31 @@ class EcommerceApiTests(APITestCase):
 
     @override_settings(B2B_DISCOUNT_PERCENT=12)
     def test_order_uses_b2b_price_for_distributor(self):
+        # Lista 10.000 con IVA -> neto 8.403,36 -> 12% de descuento -> 7.395 neto.
         response = self._order_for("dist1")
-        self.assertEqual(response.data["items"][0]["price"], 8800.0)
-        self.assertEqual(response.data["total"], 17600.0)
+        self.assertEqual(response.data["items"][0]["price"], 7395.0)
+        self.assertFalse(response.data["prices_include_tax"])
+        self.assertEqual(response.data["total"], 14790.0)
+        self.assertEqual(response.data["net_amount"], 14790.0)
+        self.assertEqual(response.data["tax_amount"], 2810.0)
+        self.assertEqual(response.data["total_with_tax"], 17600.0)
         order_item = OrderItem.objects.get(order_id=response.data["id"])
-        self.assertEqual(order_item.price, Decimal("8800"))
+        self.assertEqual(order_item.price, Decimal("7395"))
 
     @override_settings(B2B_DISCOUNT_PERCENT=12)
     def test_order_uses_list_price_for_customer(self):
         response = self._order_for("customer1")
         self.assertEqual(response.data["items"][0]["price"], 10000.0)
+        self.assertTrue(response.data["prices_include_tax"])
         self.assertEqual(response.data["total"], 20000.0)
+        # El precio de lista ya incluye IVA: el total a pagar no suma nada encima.
+        self.assertEqual(response.data["total_with_tax"], 20000.0)
+        self.assertEqual(response.data["net_amount"], 16807.0)
+        self.assertEqual(response.data["tax_amount"], 3193.0)
 
     @override_settings(B2B_DISCOUNT_PERCENT=12)
     def test_cart_subtotal_matches_user_price(self):
-        for username, expected in (("customer1", 20000.0), ("dist1", 17600.0)):
+        for username, expected in (("customer1", 20000.0), ("dist1", 14790.0)):
             self.client.credentials()
             self.authenticate(username)
             self.client.post("/api/cart/", {"product_id": self.product.id, "quantity": 2}, format="json")
@@ -270,6 +280,24 @@ class EcommerceApiTests(APITestCase):
             format="json",
         )
         self.assertEqual(reopen.status_code, status.HTTP_400_BAD_REQUEST)
+
+    @patch("api.webpay_views.requests.post")
+    def test_webpay_charges_list_price_when_prices_include_tax(self, mock_post):
+        self.authenticate("customer1")
+        order = Order.objects.create(
+            user=self.customer, status=Order.STATUS_PENDING, prices_include_tax=True
+        )
+        OrderItem.objects.create(order=order, product=self.product, quantity=2, price=Decimal("10000"))
+        mock_post.return_value = Mock(
+            raise_for_status=Mock(return_value=None),
+            json=Mock(return_value={"url": "https://webpay3gint.transbank.cl/mock", "token": "token-iva"}),
+        )
+
+        response = self.client.post("/api/webpay/init/", {"order_id": order.id}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(mock_post.call_args.kwargs["json"]["amount"], 20000)
+        self.assertEqual(Payment.objects.get(order=order).amount, Decimal("20000"))
 
     @patch("api.webpay_views.requests.post")
     @patch("api.webpay_views.requests.put")

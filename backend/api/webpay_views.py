@@ -18,7 +18,7 @@ from rest_framework.views import APIView
 
 from .models import CartItem, Order, Payment, Product
 from .serializers import OrderSerializer
-from .services import compute_order_subtotal, compute_total_with_tax, expire_stale_orders
+from .services import compute_order_amounts, expire_stale_orders
 
 logger = logging.getLogger(__name__)
 
@@ -75,8 +75,7 @@ class WebpayInitView(APIView):
         if not items:
             return Response({"error": "El pedido no tiene productos."}, status=status.HTTP_400_BAD_REQUEST)
 
-        subtotal = compute_order_subtotal(items)
-        amount = int(compute_total_with_tax(subtotal))
+        amount = int(compute_order_amounts(order)["total"])
 
         payment = Payment.objects.filter(order=order).first()
         if payment and payment.status == Payment.STATUS_PAID:
@@ -324,7 +323,7 @@ class WebpayCommitView(APIView):
             )
 
         expected_buy_order = str(order.id)
-        expected_amount = int(compute_total_with_tax(compute_order_subtotal(order.items.all())))
+        expected_amount = int(compute_order_amounts(order)["total"])
 
         commit_buy_order = str(commit.get("buy_order", ""))
         commit_amount = int(commit.get("amount", 0))

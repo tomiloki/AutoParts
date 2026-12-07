@@ -85,7 +85,7 @@ export function ProductForm({ categories, editingProductId, form, onCancel, onCh
             <option key={category.id} value={category.id}>{category.name}</option>
           ))}
         </select>
-        <input type="number" min="0" placeholder="Precio" value={form.price} onChange={(event) => onChange((prev) => ({ ...prev, price: event.target.value }))} required />
+        <input type="number" min="0" placeholder="Precio con IVA" value={form.price} onChange={(event) => onChange((prev) => ({ ...prev, price: event.target.value }))} required />
         <input type="number" min="0" placeholder="Stock" value={form.quantity} onChange={(event) => onChange((prev) => ({ ...prev, quantity: event.target.value }))} required />
         <textarea placeholder="Descripción" value={form.description} onChange={(event) => onChange((prev) => ({ ...prev, description: event.target.value }))} />
         <div className="form-actions-row">
@@ -111,7 +111,7 @@ export function ProductTable({ onDeleteProduct, onEditProduct, products }) {
               <th>SKU</th>
               <th>Nombre</th>
               <th>Categoría</th>
-              <th>Precio</th>
+              <th>Precio (con IVA)</th>
               <th>Stock</th>
               <th>Acciones</th>
             </tr>

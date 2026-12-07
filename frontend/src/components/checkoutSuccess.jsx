@@ -5,9 +5,9 @@ import { useAuth } from '../context/authContext';
 import { getOrderById } from '../services/orderService';
 import { commitWebpay } from '../services/paymentService';
 import '../styles/checkoutSuccess.css';
+import PriceSummary from './PriceSummary';
 import ProductImage from './ProductImage';
-
-const formatCLP = (value) => Math.round(Number(value) || 0).toLocaleString('es-CL');
+import { formatCLP, orderAmounts } from '../utils/pricing';
 
 function RefundNotice({ refund }) {
   if (!refund) return null;
@@ -145,8 +145,7 @@ export default function CheckoutSuccess() {
   }
   const items = order?.items || [];
   const orderId = order?.id || payment?.order_id;
-  const subtotal = items.reduce((sum, item) => sum + item.quantity * item.price, 0);
-  const total = payment?.amount || commit?.amount || subtotal;
+  const paidAmount = payment?.amount || commit?.amount || 0;
 
   return (
     <main className="page-shell checkout-success-page fade-in-up">
@@ -177,8 +176,11 @@ export default function CheckoutSuccess() {
         )}
 
         <div className="totals">
-          <p className="subtotal">Subtotal: ${subtotal.toLocaleString('es-CL')} CLP</p>
-          <p className="total">Total: ${Number(total).toLocaleString('es-CL')} CLP</p>
+          {order?.total_with_tax !== undefined ? (
+            <PriceSummary amounts={orderAmounts(order)} lineClassName="subtotal" totalClassName="total" totalLabel="Total pagado" />
+          ) : (
+            <p className="total">Total pagado: ${formatCLP(paidAmount)} CLP</p>
+          )}
         </div>
 
         <div className="actions">

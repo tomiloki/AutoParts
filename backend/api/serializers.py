@@ -6,8 +6,8 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from .models import CartItem, Category, Order, OrderItem, Payment, Product, User
 from .services import (
     compute_b2b_price,
+    compute_order_amounts,
     compute_order_subtotal,
-    compute_total_with_tax,
     has_b2b_pricing,
     unit_price_for,
 )
@@ -189,19 +189,42 @@ class OrderItemSerializer(serializers.ModelSerializer):
 class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     total = serializers.SerializerMethodField()
+    net_amount = serializers.SerializerMethodField()
+    tax_amount = serializers.SerializerMethodField()
     total_with_tax = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
-        fields = ["id", "created_at", "status", "items", "total", "total_with_tax"]
+        fields = [
+            "id",
+            "created_at",
+            "status",
+            "items",
+            "prices_include_tax",
+            "total",
+            "net_amount",
+            "tax_amount",
+            "total_with_tax",
+        ]
         read_only_fields = fields
+
+    def _amounts(self, obj):
+        cache = self.context.setdefault("_order_amounts", {})
+        if obj.pk not in cache:
+            cache[obj.pk] = compute_order_amounts(obj)
+        return cache[obj.pk]
 
     def get_total(self, obj):
         return float(compute_order_subtotal(obj.items.all()))
 
+    def get_net_amount(self, obj):
+        return float(self._amounts(obj)["net"])
+
+    def get_tax_amount(self, obj):
+        return float(self._amounts(obj)["tax"])
+
     def get_total_with_tax(self, obj):
-        subtotal = compute_order_subtotal(obj.items.all())
-        return float(compute_total_with_tax(subtotal))
+        return float(self._amounts(obj)["total"])
 
 
 class OrderAdminSerializer(serializers.ModelSerializer):
@@ -211,10 +234,11 @@ class OrderAdminSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Order
-        fields = ["id", "user", "status", "created_at", "items", "total"]
+        fields = ["id", "user", "status", "created_at", "items", "prices_include_tax", "total"]
 
     def get_total(self, obj):
-        return float(compute_order_subtotal(obj.items.all()))
+        """Monto a pagar, con IVA."""
+        return float(compute_order_amounts(obj)["total"])
 
 
 class PaymentAdminSerializer(serializers.ModelSerializer):

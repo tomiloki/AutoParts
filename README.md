@@ -17,6 +17,7 @@ E-commerce full-stack de repuestos automotrices con canal minorista (B2C), canal
 - Catálogo con búsqueda y filtro por categoría.
 - Carrito y órdenes; el stock se descuenta solo cuando Webpay confirma el pago. Si el stock se agota mientras el cliente paga, el backend reembolsa el cobro automáticamente.
 - Control de acceso por rol: cliente (`customer`), distribuidor (`distributor`, con acceso al canal B2B y precios mayoristas) y administrador (`admin`).
+- Precios con IVA incluido para clientes finales y precios netos más IVA para distribuidores.
 - Alta de distribuidores con aprobación: quien se registra como distribuidor compra como cliente hasta que un administrador aprueba la solicitud.
 - Backoffice para productos, categorías, órdenes, pagos y usuarios, con métricas básicas.
 - Documentación de la API con OpenAPI (Swagger UI y ReDoc).

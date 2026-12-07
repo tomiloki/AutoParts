@@ -142,20 +142,36 @@ test('navbar renders cart badge using authenticated cart state', async () => {
   expect(await screen.findByTestId('nav-cart-count')).toHaveTextContent('5');
 });
 
-test('cart totals use the price the backend assigns to the user', async () => {
+test('distributor cart shows net prices and adds IVA', async () => {
   getCartItems.mockResolvedValue([
     {
       id: 1,
       quantity: 2,
-      product: { ...sampleProduct, price: '10000.00', effective_price: 8800, is_b2b_price: true },
+      product: { ...sampleProduct, price: '10000.00', effective_price: 7395, is_b2b_price: true },
     },
   ]);
 
   renderWithRouter(<Cart />);
 
-  expect(await screen.findByText(/precio mayorista/)).toBeInTheDocument();
-  expect(screen.getByText('Subtotal: $17.600 CLP')).toBeInTheDocument();
-  expect(screen.getByText('Total: $20.944 CLP')).toBeInTheDocument();
+  expect(await screen.findByText(/neto mayorista/)).toBeInTheDocument();
+  expect(screen.getByText('Neto: $14.790 CLP')).toBeInTheDocument();
+  expect(screen.getByText('IVA (19%): $2.810 CLP')).toBeInTheDocument();
+  expect(screen.getByTestId('price-total')).toHaveTextContent('Total: $17.600 CLP');
+});
+
+test('customer cart total is the list price with IVA included', async () => {
+  getCartItems.mockResolvedValue([
+    {
+      id: 1,
+      quantity: 2,
+      product: { ...sampleProduct, price: '10000.00', effective_price: 10000, is_b2b_price: false },
+    },
+  ]);
+
+  renderWithRouter(<Cart />);
+
+  expect(await screen.findByTestId('price-total')).toHaveTextContent('Total: $20.000 CLP');
+  expect(screen.getByText('Incluye IVA (19%): $3.193 CLP')).toBeInTheDocument();
 });
 
 test('users table lets the admin approve or reject distributor requests', () => {

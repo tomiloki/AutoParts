@@ -187,7 +187,11 @@ class CreateOrderView(APIView):
                     f"Stock insuficiente para {item.product.name}. Quedan {item.product.quantity}."
                 )
 
-        order = Order.objects.create(user=user, status=Order.STATUS_PENDING)
+        order = Order.objects.create(
+            user=user,
+            status=Order.STATUS_PENDING,
+            prices_include_tax=not has_b2b_pricing(user),
+        )
         logger.info(
             "Order creation started",
             extra={
