@@ -9,7 +9,6 @@ import Navbar from "./components/Navbar";
 import CheckoutSuccess from "./components/checkoutSuccess";
 import About from "./pages/about";
 import AdminDashboard from "./pages/adminDashboard";
-import B2BCatalog from "./pages/b2bCatalog";
 import Cart from "./pages/cart";
 import Catalog from "./pages/catalog";
 import Contact from "./pages/contact";
@@ -45,14 +44,8 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/catalog" element={<Catalog />} />
-            <Route
-              path="/catalog/b2b"
-              element={
-                <ProtectedRoute allowedRoles={["distributor", "admin"]}>
-                  <B2BCatalog />
-                </ProtectedRoute>
-              }
-            />
+            {/* El catálogo ya muestra precios mayoristas a los distribuidores; la ruta antigua redirige. */}
+            <Route path="/catalog/b2b" element={<Navigate to="/catalog" replace />} />
             <Route path="/product/:id" element={<ProductDetail />} />
 
             <Route

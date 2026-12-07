@@ -1,17 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
 
-import { addToCart } from '../services/cartService';
 import '../styles/productCard.css';
+import AddToCartButton from './AddToCartButton';
 import ProductImage from './ProductImage';
-import { useLoginRedirect } from '../hooks/useLoginRedirect';
 
 export default function ProductCard({ product }) {
   const navigate = useNavigate();
-  const ensureLoggedIn = useLoginRedirect();
-  const [feedback, setFeedback] = useState(null);
-  const feedbackTimerRef = useRef(null);
   const outOfStock = product.quantity <= 0;
 
   const priceToDisplay = useMemo(() => {
@@ -25,35 +20,6 @@ export default function ProductCard({ product }) {
 
   const handleViewDetail = () => {
     navigate(`/product/${product.id}`);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (feedbackTimerRef.current) {
-        clearTimeout(feedbackTimerRef.current);
-      }
-    };
-  }, []);
-
-  const setTransientFeedback = (type, message) => {
-    if (feedbackTimerRef.current) {
-      clearTimeout(feedbackTimerRef.current);
-    }
-    setFeedback({ type, message });
-    feedbackTimerRef.current = setTimeout(() => setFeedback(null), 2300);
-  };
-
-  const handleAddToCart = async () => {
-    if (!ensureLoggedIn('Inicia sesión para agregar productos al carrito.')) return;
-    try {
-      await addToCart(product.id, 1);
-      setTransientFeedback('success', 'Producto agregado al carrito');
-    } catch (err) {
-      setTransientFeedback('error', 'No se pudo agregar al carrito');
-      toast.error(err?.message || 'No se pudo agregar el producto al carrito.', {
-        toastId: `cart-add-error-${product.id}`,
-      });
-    }
   };
 
   const formattedPrice = `$${Math.round(priceToDisplay).toLocaleString('es-CL')}`;
@@ -98,20 +64,12 @@ export default function ProductCard({ product }) {
           </p>
         </div>
 
-        <button
-          type="button"
-          className="btn-primary btn-sm product-add-btn"
-          onClick={handleAddToCart}
-          disabled={outOfStock}
-          data-testid={`product-add-btn-${product.id}`}
-        >
-          {outOfStock ? 'Sin stock' : 'Agregar al carrito'}
-        </button>
-        {feedback && (
-          <p className={`cart-feedback ${feedback.type}`} role="status" aria-live="polite">
-            {feedback.message}
-          </p>
-        )}
+        <AddToCartButton
+          productId={product.id}
+          outOfStock={outOfStock}
+          className="btn-sm product-add-btn"
+          testId={`product-add-btn-${product.id}`}
+        />
       </div>
     </article>
   );

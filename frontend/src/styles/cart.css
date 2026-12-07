@@ -173,25 +173,7 @@
 }
 
 .cart-summary-panel h2 {
-  margin: 0;
-}
-
-.summary-subtotal,
-.summary-tax {
-  display: flex;
-  justify-content: space-between;
-  margin: 0.6rem 0 0;
-  color: var(--text-2);
-  font-size: 0.9rem;
-}
-
-.summary-total {
-  margin: var(--space-3) 0 0;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border);
-  color: var(--text);
-  font-size: 1.15rem;
-  font-weight: 700;
+  margin: 0 0 var(--space-4);
 }
 
 .checkout-btn {

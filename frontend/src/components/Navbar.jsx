@@ -8,6 +8,17 @@ import { getCategories } from '../services/categoryService';
 import { CART_UPDATED_EVENT } from '../utils/cartEvents';
 import '../styles/navbar.css';
 
+// Accesos directos de la barra de navegación (el resto queda en el menú Categorías).
+const QUICK_CATEGORIES = [
+  'Pastillas de freno',
+  'Discos de freno',
+  'Filtros de aceite',
+  'Baterías',
+  'Bujías',
+  'Amortiguadores',
+  'Luces y faros',
+];
+
 function normalize(value = '') {
   return value
     .toLowerCase()
@@ -69,13 +80,6 @@ export default function Navbar() {
     };
   }, [loadCartCount]);
 
-  const catalogPath = useMemo(() => {
-    if (isLoggedIn && (role === 'distributor' || role === 'admin')) {
-      return '/catalog/b2b';
-    }
-    return '/catalog';
-  }, [isLoggedIn, role]);
-
   const handleSearch = (event) => {
     event.preventDefault();
     const raw = query.trim();
@@ -85,9 +89,9 @@ export default function Navbar() {
     const matchedCategory = categories.find((cat) => normalize(cat.name).includes(term));
 
     if (matchedCategory) {
-      navigate(`${catalogPath}?category=${matchedCategory.id}`);
+      navigate(`/catalog?category=${matchedCategory.id}`);
     } else {
-      navigate(`${catalogPath}?q=${encodeURIComponent(raw)}`);
+      navigate(`/catalog?q=${encodeURIComponent(raw)}`);
     }
 
     setQuery('');
@@ -95,17 +99,23 @@ export default function Navbar() {
   };
 
   const isB2B = isLoggedIn && (role === 'distributor' || role === 'admin');
+  const quickCategories = useMemo(
+    () => QUICK_CATEGORIES
+      .map((name) => categories.find((category) => normalize(category.name) === normalize(name)))
+      .filter(Boolean),
+    [categories]
+  );
 
   return (
     <header className="site-header">
       <div className="topbar">
         <div className="page-shell topbar-inner">
           <p>Tienda de demostración · pagos en el ambiente de prueba de Webpay</p>
-          <nav className="topbar-links" aria-label="Enlaces de ayuda">
-            <Link to={isB2B ? '/catalog/b2b' : '/register?tipo=distribuidor'}>Canal empresas</Link>
-            <Link to="/about" data-testid="nav-about-link">Nosotros</Link>
-            <Link to="/contact" data-testid="nav-contact-link">Contacto</Link>
-          </nav>
+          {isB2B ? (
+            <p className="topbar-b2b" data-testid="nav-b2b-status">Cuenta de distribuidor · precios netos + IVA</p>
+          ) : (
+            <Link to="/register?tipo=distribuidor" className="topbar-link">¿Tienes un taller? Crea una cuenta de distribuidor</Link>
+          )}
         </div>
       </div>
 
@@ -186,12 +196,17 @@ export default function Navbar() {
             </button>
             {catsOpen && (
               <ul className="categories-menu" aria-label="Categorías">
+                <li className="categories-menu-all">
+                  <Link to="/catalog" onClick={() => setCatsOpen(false)} data-testid="nav-catalog-link">
+                    Ver todo el catálogo
+                  </Link>
+                </li>
                 {categories.map((category) => (
                   <li key={category.id}>
                     <button
                       type="button"
                       onClick={() => {
-                        navigate(`${catalogPath}?category=${category.id}`);
+                        navigate(`/catalog?category=${category.id}`);
                         setCatsOpen(false);
                       }}
                     >
@@ -204,8 +219,16 @@ export default function Navbar() {
           </div>
 
           <div className="nav-links">
-            <Link to="/catalog" className="nav-link" data-testid="nav-catalog-link">Catálogo</Link>
-            {isB2B && <Link to="/catalog/b2b" className="nav-link">Canal B2B</Link>}
+            {quickCategories.map((category) => (
+              <Link key={category.id} to={`/catalog?category=${category.id}`} className="nav-link">
+                {category.name}
+              </Link>
+            ))}
+          </div>
+
+          <div className="nav-links nav-links-secondary">
+            <Link to="/about" className="nav-link" data-testid="nav-about-link">Nosotros</Link>
+            <Link to="/contact" className="nav-link" data-testid="nav-contact-link">Contacto</Link>
             {isLoggedIn && role === 'admin' && (
               <Link to="/admin-app" className="nav-link" data-testid="nav-admin-link">Backoffice</Link>
             )}

@@ -140,17 +140,3 @@
   width: 100%;
   margin-top: 0.5rem;
 }
-
-.cart-feedback {
-  margin: 0.2rem 0 0;
-  font-size: 0.78rem;
-  font-weight: 500;
-}
-
-.cart-feedback.success {
-  color: var(--success);
-}
-
-.cart-feedback.error {
-  color: var(--danger);
-}

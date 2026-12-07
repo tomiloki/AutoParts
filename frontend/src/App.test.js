@@ -156,9 +156,10 @@ test('distributor cart shows net prices and adds IVA', async () => {
   renderWithRouter(<Cart />);
 
   expect(await screen.findByText(/neto mayorista/)).toBeInTheDocument();
-  expect(screen.getByText('Neto: $14.790 CLP')).toBeInTheDocument();
-  expect(screen.getByText('IVA (19%): $2.810 CLP')).toBeInTheDocument();
-  expect(screen.getByTestId('price-total')).toHaveTextContent('Total: $17.600 CLP');
+  expect(screen.getByText('$14.790 CLP')).toBeInTheDocument();
+  expect(screen.getByText('IVA (19%)')).toBeInTheDocument();
+  expect(screen.getByText('$2.810 CLP')).toBeInTheDocument();
+  expect(screen.getByTestId('price-total')).toHaveTextContent('Total$17.600 CLP');
 });
 
 test('customer cart total is the list price with IVA included', async () => {
@@ -172,8 +173,9 @@ test('customer cart total is the list price with IVA included', async () => {
 
   renderWithRouter(<Cart />);
 
-  expect(await screen.findByTestId('price-total')).toHaveTextContent('Total: $20.000 CLP');
-  expect(screen.getByText('Incluye IVA (19%): $3.193 CLP')).toBeInTheDocument();
+  expect(await screen.findByTestId('price-total')).toHaveTextContent('Total$20.000 CLP');
+  expect(screen.getByText('IVA incluido (19%)')).toBeInTheDocument();
+  expect(screen.getByText('$3.193 CLP')).toBeInTheDocument();
 });
 
 test('users table lets the admin approve or reject distributor requests', () => {
@@ -331,4 +333,24 @@ test('login fills a demo account and returns to the page the visitor came from',
 
   expect(await screen.findByText('Detalle del producto')).toBeInTheDocument();
   expect(login).toHaveBeenCalledWith({ username: 'cliente_demo', password: 'local-demo-customer-password' });
+});
+
+test('add to cart button confirms on the button itself', async () => {
+  addToCart.mockResolvedValue({ id: 1 });
+  authContext.useAuth.mockReturnValue({ isLoggedIn: true, role: 'customer' });
+
+  renderWithRouter(<ProductCard product={sampleProduct} />);
+  const button = screen.getByTestId('product-add-btn-10');
+  fireEvent.click(button);
+
+  await waitFor(() => expect(button).toHaveTextContent('Agregado'));
+  expect(button).toHaveClass('is-added');
+});
+
+test('catalog shows the wholesale notice to distributors', async () => {
+  authContext.useAuth.mockReturnValue({ isLoggedIn: true, role: 'distributor' });
+
+  renderWithRouter(<Catalog />);
+
+  expect(await screen.findByTestId('catalog-b2b-notice')).toBeInTheDocument();
 });

@@ -1,24 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CreditCard, PackageCheck } from 'lucide-react';
 import { toast } from 'react-toastify';
 
-import { addToCart } from '../services/cartService';
 import { getProductById } from '../services/productService';
 import '../styles/productDetail.css';
+import AddToCartButton from '../components/AddToCartButton';
 import ProductImage from '../components/ProductImage';
-import { useLoginRedirect } from '../hooks/useLoginRedirect';
 
 export default function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const ensureLoggedIn = useLoginRedirect();
 
   const [product, setProduct] = useState(null);
   const [qty, setQty] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [addFeedback, setAddFeedback] = useState(null);
 
   useEffect(() => {
     let mounted = true;
@@ -60,22 +56,6 @@ export default function ProductDetail() {
       });
     }
     setQty(value);
-  };
-
-  const onAdd = async () => {
-    if (!product) return;
-    if (!ensureLoggedIn('Inicia sesión para agregar productos al carrito.')) return;
-    try {
-      await addToCart(product.id, qty);
-      setAddFeedback({ type: 'success', text: 'Producto agregado al carrito' });
-      setTimeout(() => setAddFeedback(null), 2300);
-    } catch (err) {
-      setAddFeedback({ type: 'error', text: 'No se pudo agregar al carrito' });
-      setTimeout(() => setAddFeedback(null), 2300);
-      toast.error(err?.message || 'No fue posible agregar este producto al carrito.', {
-        toastId: `detail-add-error-${product.id}`,
-      });
-    }
   };
 
   if (loading) {
@@ -153,26 +133,14 @@ export default function ProductDetail() {
                 disabled={outOfStock}
                 data-testid="product-detail-qty"
               />
-              <button
-                type="button"
-                className="btn-primary btn-add"
-                onClick={onAdd}
-                disabled={outOfStock}
-                data-testid="product-detail-add-to-cart"
-              >
-                {outOfStock ? 'Agotado' : 'Agregar al carrito'}
-              </button>
+              <AddToCartButton
+                productId={product.id}
+                quantity={qty}
+                outOfStock={outOfStock}
+                className="btn-add"
+                testId="product-detail-add-to-cart"
+              />
             </div>
-            {addFeedback && (
-              <p className={`detail-feedback ${addFeedback.type}`} role="status" aria-live="polite">
-                {addFeedback.text}
-              </p>
-            )}
-
-            <ul className="buy-box-notes">
-              <li><PackageCheck size={16} aria-hidden="true" /> El stock se descuenta al confirmar el pago.</li>
-              <li><CreditCard size={16} aria-hidden="true" /> Pago con Webpay en ambiente de prueba, sin cobros reales.</li>
-            </ul>
           </div>
 
           <div className="description">

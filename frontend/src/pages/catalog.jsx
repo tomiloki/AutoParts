@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 
 import CatalogResults from '../components/CatalogResults';
 import CategorySidebar from '../components/CategorySidebar';
+import { useAuth } from '../context/authContext';
 import { usePaginatedProducts } from '../hooks/usePaginatedProducts';
 import { getCategories } from '../services/categoryService';
 import '../styles/catalog.css';
@@ -19,6 +20,8 @@ export default function Catalog() {
   const [categories, setCategories] = useState([]);
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { isLoggedIn, role } = useAuth();
+  const hasWholesalePrices = isLoggedIn && (role === 'distributor' || role === 'admin');
 
   const query = searchParams.get('q') || '';
   const categoryId = searchParams.get('category') || '';
@@ -51,6 +54,12 @@ export default function Catalog() {
           </>
         )}
       </nav>
+
+      {hasWholesalePrices && (
+        <div className="b2b-notice" data-testid="catalog-b2b-notice">
+          <strong>Precios de distribuidor.</strong> Ves precios netos con descuento mayorista; el IVA se suma al pagar.
+        </div>
+      )}
 
       <div className="catalog-layout">
         <CategorySidebar

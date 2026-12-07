@@ -115,7 +115,7 @@ export default function OrderSummary() {
         </ul>
 
         <div className="order-total" data-testid="order-total">
-          <PriceSummary amounts={orderAmounts(order)} totalClassName="total-line" />
+          <PriceSummary amounts={orderAmounts(order)} />
         </div>
 
         <footer className="order-actions">

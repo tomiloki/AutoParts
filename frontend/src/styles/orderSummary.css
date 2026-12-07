@@ -101,25 +101,16 @@
 }
 
 .order-summary-card .order-total {
-  display: grid;
-  justify-items: end;
-  gap: 0.3rem;
+  display: flex;
+  justify-content: flex-end;
   margin: 0;
   padding: var(--space-4) var(--space-5);
   border-top: 1px solid var(--border);
   background: var(--surface-muted);
 }
 
-.order-summary-card .order-total p {
-  margin: 0;
-  color: var(--text-2);
-  font-size: 0.9rem;
-}
-
-.order-summary-card .order-total .total-line {
-  color: var(--text);
-  font-size: 1.15rem;
-  font-weight: 700;
+.order-summary-card .order-total .price-summary {
+  width: min(340px, 100%);
 }
 
 .order-actions {

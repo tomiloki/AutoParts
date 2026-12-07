@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, CreditCard, PackageCheck, Store } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
 import ProductCard from '../components/productCard';
+import { useAuth } from '../context/authContext';
 import { getCategories } from '../services/categoryService';
 import { getProducts } from '../services/productService';
 import { categoryImageFor } from '../utils/categoryImages';
@@ -26,14 +27,13 @@ function pickFeatured(products) {
   return [...varied, ...rest].slice(0, FEATURED_COUNT);
 }
 
-const highlights = [
-  { icon: PackageCheck, text: 'Stock descontado al confirmar el pago' },
-  { icon: CreditCard, text: 'Pago con Webpay (ambiente de prueba)' },
-  { icon: Store, text: 'Precios mayoristas para distribuidores' },
-];
+// Marcas con productos en el catálogo de demostración; cada una busca por nombre.
+const BRANDS = ['Bosch', 'ACDelco', 'TRW', 'Valeo', 'Brembo', 'Denso', 'NGK', 'Mann', 'Monroe', 'Varta', 'Philips', 'Hella'];
 
 export default function Home() {
   const navigate = useNavigate();
+  const { isLoggedIn, role } = useAuth();
+  const isDistributor = isLoggedIn && (role === 'distributor' || role === 'admin');
   const [categories, setCategories] = useState([]);
   const [featured, setFeatured] = useState([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
@@ -69,24 +69,17 @@ export default function Home() {
             <button type="button" className="btn-primary" onClick={() => navigate('/catalog')}>
               Ver catálogo
             </button>
-            <Link to="/register?tipo=distribuidor" className="home-banner-link">
-              Soy distribuidor <ArrowRight size={16} aria-hidden="true" />
-            </Link>
+            {!isDistributor && (
+              <Link to="/register?tipo=distribuidor" className="home-banner-link">
+                Soy distribuidor <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            )}
           </div>
         </div>
         <div className="home-banner-media" aria-hidden="true">
           <img src="/categorias/discos-de-freno.jpg" alt="" />
         </div>
       </section>
-
-      <ul className="page-shell home-highlights" aria-label="Características de la tienda">
-        {highlights.map(({ icon: Icon, text }) => (
-          <li key={text}>
-            <Icon size={18} aria-hidden="true" />
-            <span>{text}</span>
-          </li>
-        ))}
-      </ul>
 
       <section className="page-shell home-section" aria-labelledby="home-categories-title">
         <div className="section-head">
@@ -133,23 +126,38 @@ export default function Home() {
         )}
       </section>
 
-      <section className="page-shell b2b-strip" aria-labelledby="home-b2b-title">
-        <div>
-          <h2 id="home-b2b-title">¿Tienes un taller o una tienda?</h2>
-          <p>
-            Solicita una cuenta de distribuidor. Cuando un administrador la aprueba, compras con precio mayorista neto
-            en el canal B2B.
-          </p>
+      <section className="page-shell home-section" aria-labelledby="home-brands-title">
+        <div className="section-head">
+          <h2 id="home-brands-title">Marcas destacadas</h2>
         </div>
-        <button
-          type="button"
-          className="btn-secondary"
-          onClick={() => navigate('/register?tipo=distribuidor')}
-          data-testid="home-distributor-cta"
-        >
-          Solicitar cuenta de distribuidor
-        </button>
+        <ul className="brand-grid">
+          {BRANDS.map((brand) => (
+            <li key={brand}>
+              <Link to={`/catalog?q=${encodeURIComponent(brand)}`} className="brand-tile">{brand}</Link>
+            </li>
+          ))}
+        </ul>
       </section>
+
+      {!isDistributor && (
+        <section className="page-shell b2b-strip" aria-labelledby="home-b2b-title">
+          <div>
+            <h2 id="home-b2b-title">¿Tienes un taller o una tienda?</h2>
+            <p>
+              Solicita una cuenta de distribuidor. Cuando un administrador la aprueba, ves precios mayoristas netos en
+              todo el catálogo.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => navigate('/register?tipo=distribuidor')}
+            data-testid="home-distributor-cta"
+          >
+            Solicitar cuenta de distribuidor
+          </button>
+        </section>
+      )}
     </main>
   );
 }

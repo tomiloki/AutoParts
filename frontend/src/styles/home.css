@@ -84,36 +84,6 @@
   background: linear-gradient(90deg, var(--ink) 0%, rgba(27, 34, 48, 0) 35%);
 }
 
-/* Highlights */
-.home-highlights {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: calc(-1 * var(--space-3));
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-}
-
-.home-highlights li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0.8rem var(--space-4);
-  color: var(--text-2);
-  font-size: 0.9rem;
-}
-
-.home-highlights li + li {
-  border-left: 1px solid var(--border);
-}
-
-.home-highlights svg {
-  flex: none;
-  color: var(--accent);
-}
-
 /* Secciones */
 .home-section {
   display: grid;
@@ -199,6 +169,35 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
+/* Marcas */
+.brand-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.brand-tile {
+  display: grid;
+  place-items: center;
+  height: 64px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.brand-tile:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
 /* Franja B2B */
 .b2b-strip {
   display: flex;
@@ -231,6 +230,10 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
+  .brand-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .product-grid.featured-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -259,17 +262,10 @@
     display: none;
   }
 
-  .home-highlights {
-    grid-template-columns: 1fr;
-    margin-top: 0;
-  }
 
-  .home-highlights li + li {
-    border-left: 0;
-    border-top: 1px solid var(--border);
-  }
 
-  .category-grid {
+  .category-grid,
+  .brand-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

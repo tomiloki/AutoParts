@@ -181,7 +181,7 @@ export default function Cart() {
 
         <aside className="cart-summary-panel">
           <h2>Resumen</h2>
-          <PriceSummary amounts={amounts} lineClassName="summary-tax" totalClassName="summary-total" />
+          <PriceSummary amounts={amounts} />
 
           <button
             type="button"
