@@ -35,7 +35,9 @@ E-commerce full-stack de repuestos automotrices con canal minorista (B2C), canal
    cp backend/.env.example backend/.env
    cp frontend/.env.example frontend/.env
    ```
-2. Definir `DJANGO_SECRET_KEY` en `backend/.env`. Webpay funciona por defecto con las credenciales públicas de integración de Transbank.
+2. Completar `backend/.env`:
+   - `DJANGO_SECRET_KEY`: cualquier valor largo y aleatorio.
+   - `WEBPAY_COMMERCE_CODE` y `WEBPAY_API_KEY`: las credenciales públicas del ambiente de integración de Webpay Plus, publicadas en la [documentación de Transbank](https://www.transbankdevelopers.cl/documentacion/como_empezar).
 3. Levantar el stack:
    ```bash
    docker compose up --build
