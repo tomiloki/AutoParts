@@ -137,3 +137,9 @@
     padding: var(--space-md);
   }
 }
+
+.field-hint {
+  margin: 0.35rem 0 0;
+  color: var(--text-mid);
+  font-size: 0.82rem;
+}

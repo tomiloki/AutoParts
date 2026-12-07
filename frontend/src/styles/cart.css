@@ -243,3 +243,8 @@
     min-height: 44px;
   }
 }
+
+.item-price-tag {
+  color: var(--text-mid);
+  font-size: 0.8rem;
+}

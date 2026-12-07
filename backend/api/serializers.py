@@ -4,7 +4,13 @@ from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from .models import CartItem, Category, Order, OrderItem, Payment, Product, User
-from .services import compute_b2b_price, compute_order_subtotal, compute_total_with_tax
+from .services import (
+    compute_b2b_price,
+    compute_order_subtotal,
+    compute_total_with_tax,
+    has_b2b_pricing,
+    unit_price_for,
+)
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -41,9 +47,7 @@ class ProductSerializer(serializers.ModelSerializer):
         channel = self.context.get("channel")
         if channel == "b2b":
             return True
-        if not request or not request.user.is_authenticated:
-            return False
-        return request.user.role in {"distributor", "admin"}
+        return has_b2b_pricing(getattr(request, "user", None))
 
     def get_effective_price(self, obj):
         if self._is_b2b_channel():
@@ -92,7 +96,8 @@ class UserRegisterSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ("username", "email", "password", "role")
+        fields = ("username", "email", "password", "role", "distributor_requested")
+        read_only_fields = ("distributor_requested",)
 
     def validate_email(self, value):
         if User.objects.filter(email=value).exists():
@@ -100,11 +105,14 @@ class UserRegisterSerializer(serializers.ModelSerializer):
         return value
 
     def create(self, validated_data):
+        # Quien pide cuenta de distribuidor parte como cliente hasta que un admin la apruebe.
+        wants_distributor = validated_data["role"] == "distributor"
         return User.objects.create_user(
             username=validated_data["username"],
             email=validated_data["email"],
             password=validated_data["password"],
-            role=validated_data["role"],
+            role="customer",
+            distributor_requested=wants_distributor,
         )
 
 
@@ -120,7 +128,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ["id", "username", "email", "role"]
+        fields = ["id", "username", "email", "role", "distributor_requested"]
 
 
 class UserAdminSerializer(serializers.ModelSerializer):
@@ -131,6 +139,7 @@ class UserAdminSerializer(serializers.ModelSerializer):
             "username",
             "email",
             "role",
+            "distributor_requested",
             "is_active",
             "is_staff",
             "date_joined",
@@ -155,7 +164,9 @@ class CartItemSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "product", "subtotal"]
 
     def get_subtotal(self, obj):
-        return float(obj.product.price * obj.quantity)
+        request = self.context.get("request")
+        unit_price = unit_price_for(obj.product, getattr(request, "user", None))
+        return float(unit_price * obj.quantity)
 
     def validate_quantity(self, value):
         if value < 1:

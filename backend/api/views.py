@@ -13,6 +13,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .models import CartItem, Category, Order, OrderItem, Payment, Product, User
 from .permissions import IsAdminRole
+from .services import has_b2b_pricing, unit_price_for
 from .serializers import (
     CartItemSerializer,
     CategorySerializer,
@@ -52,8 +53,7 @@ def build_products_queryset(request):
 
     channel = request.query_params.get("channel", "b2c").lower()
     if channel == "b2b":
-        user = request.user
-        if not user.is_authenticated or user.role not in {"distributor", "admin"}:
+        if not has_b2b_pricing(request.user):
             raise PermissionDenied("El canal B2B requiere autenticacion con rol distribuidor o admin.")
 
     return queryset
@@ -201,7 +201,7 @@ class CreateOrderView(APIView):
                 order=order,
                 product=item.product,
                 quantity=item.quantity,
-                price=item.product.price,
+                price=unit_price_for(item.product, user),
             )
 
         logger.info(
@@ -357,7 +357,7 @@ class AdminUserViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "patch", "head", "options"]
 
     @staticmethod
-    def _parse_bool(value):
+    def _parse_bool(value, field="is_active"):
         if isinstance(value, bool):
             return value
 
@@ -371,7 +371,7 @@ class AdminUserViewSet(viewsets.ModelViewSet):
         if isinstance(value, (int, float)):
             return bool(value)
 
-        raise ValidationError({"is_active": "Valor invalido para is_active."})
+        raise ValidationError({field: f"Valor invalido para {field}."})
 
     def partial_update(self, request, *args, **kwargs):
         user = self.get_object()
@@ -386,6 +386,17 @@ class AdminUserViewSet(viewsets.ModelViewSet):
                 )
             user.role = role
             user.is_staff = role == "admin"
+            if role != "customer":
+                user.distributor_requested = False
+
+        if "distributor_requested" in request.data:
+            # Solo se permite cerrar la solicitud (rechazo); aprobar es cambiar el rol a distribuidor.
+            if self._parse_bool(request.data["distributor_requested"], "distributor_requested"):
+                return Response(
+                    {"detail": "Una solicitud de distribuidor solo la crea el propio usuario al registrarse."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            user.distributor_requested = False
 
         if "is_active" in request.data:
             parsed_is_active = self._parse_bool(request.data["is_active"])
@@ -396,7 +407,7 @@ class AdminUserViewSet(viewsets.ModelViewSet):
                 )
             user.is_active = parsed_is_active
 
-        user.save(update_fields=["role", "is_staff", "is_active"])
+        user.save(update_fields=["role", "is_staff", "is_active", "distributor_requested"])
         serializer = self.get_serializer(user)
         return Response(serializer.data)
 

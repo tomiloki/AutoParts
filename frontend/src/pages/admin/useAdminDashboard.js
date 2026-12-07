@@ -223,6 +223,16 @@ export function useAdminDashboard() {
     }
   };
 
+  const handleRejectDistributor = async (userId) => {
+    try {
+      await updateAdminUser(userId, { distributor_requested: false });
+      showOperationMessage('Solicitud de distribuidor rechazada');
+      await loadData();
+    } catch {
+      setError('No fue posible rechazar la solicitud.');
+    }
+  };
+
   const handleUserActive = async (userId, isActive) => {
     try {
       await updateAdminUser(userId, { is_active: isActive });
@@ -245,6 +255,7 @@ export function useAdminDashboard() {
       handleDeleteProduct,
       handleOrderStatus,
       handlePaymentStatus,
+      handleRejectDistributor,
       handleUserActive,
       handleUserRole,
       loadData,

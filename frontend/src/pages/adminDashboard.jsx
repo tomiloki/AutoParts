@@ -81,6 +81,7 @@ export default function AdminDashboard() {
       <PaymentsTable onStatusChange={handlers.handlePaymentStatus} payments={payments} />
       <UsersTable
         onActiveChange={handlers.handleUserActive}
+        onRejectDistributor={handlers.handleRejectDistributor}
         onRoleChange={handlers.handleUserRole}
         users={users}
       />

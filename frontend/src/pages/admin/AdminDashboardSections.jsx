@@ -224,10 +224,19 @@ export function PaymentsTable({ onStatusChange, payments }) {
   );
 }
 
-export function UsersTable({ onActiveChange, onRoleChange, users }) {
+export function UsersTable({ onActiveChange, onRejectDistributor, onRoleChange, users }) {
+  const pendingRequests = users.filter((user) => user.distributor_requested).length;
+
   return (
     <section className="admin-card">
       <h2>Gestion de usuarios</h2>
+      {pendingRequests > 0 && (
+        <p className="admin-pending-note" data-testid="admin-pending-distributors">
+          {pendingRequests === 1
+            ? '1 solicitud de distribuidor pendiente.'
+            : `${pendingRequests} solicitudes de distribuidor pendientes.`}
+        </p>
+      )}
       <div className="table-wrap">
         <table>
           <thead>
@@ -236,6 +245,7 @@ export function UsersTable({ onActiveChange, onRoleChange, users }) {
               <th>Usuario</th>
               <th>Email</th>
               <th>Rol</th>
+              <th>Solicitud</th>
               <th>Activo</th>
             </tr>
           </thead>
@@ -251,6 +261,30 @@ export function UsersTable({ onActiveChange, onRoleChange, users }) {
                       <option key={nextRole} value={nextRole}>{nextRole}</option>
                     ))}
                   </select>
+                </td>
+                <td>
+                  {user.distributor_requested ? (
+                    <div className="table-actions">
+                      <button
+                        type="button"
+                        className="btn-secondary btn-mini"
+                        onClick={() => onRoleChange(user.id, 'distributor')}
+                        data-testid={`approve-distributor-${user.id}`}
+                      >
+                        Aprobar distribuidor
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-ghost btn-mini"
+                        onClick={() => onRejectDistributor(user.id)}
+                        data-testid={`reject-distributor-${user.id}`}
+                      >
+                        Rechazar
+                      </button>
+                    </div>
+                  ) : (
+                    '-'
+                  )}
                 </td>
                 <td>
                   <select value={user.is_active ? 'true' : 'false'} onChange={(event) => onActiveChange(user.id, event.target.value === 'true')}>

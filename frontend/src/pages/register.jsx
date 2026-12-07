@@ -48,7 +48,7 @@ export default function Register() {
       newErrors.confirmPassword = 'Las contrasenas no coinciden.';
     }
     if (!['customer', 'distributor'].includes(role)) {
-      newErrors.role = 'Selecciona un rol valido.';
+      newErrors.role = 'Selecciona un tipo de cuenta valido.';
     }
 
     return newErrors;
@@ -72,9 +72,10 @@ export default function Register() {
         role: form.role,
       });
       if (result.success) {
-        navigate('/login', {
-          state: { message: 'Usuario creado exitosamente. Por favor inicia sesion.' },
-        });
+        const message = form.role === 'distributor'
+          ? 'Cuenta creada. Tu solicitud de distribuidor quedo pendiente de aprobacion; mientras tanto puedes comprar como cliente.'
+          : 'Usuario creado exitosamente. Por favor inicia sesion.';
+        navigate('/login', { state: { message } });
       } else {
         setErrors(result.errors || {});
         setGeneralError(result.error || 'Error al registrarse.');
@@ -184,7 +185,7 @@ export default function Register() {
           </div>
 
           <div className="form-field">
-            <label htmlFor="role">Rol</label>
+            <label htmlFor="role">Tipo de cuenta</label>
             <select
               id="role"
               name="role"
@@ -195,8 +196,13 @@ export default function Register() {
               required
             >
               <option value="customer">Cliente Final</option>
-              <option value="distributor">Distribuidor</option>
+              <option value="distributor">Distribuidor (requiere aprobacion)</option>
             </select>
+            {form.role === 'distributor' && (
+              <p className="field-hint" data-testid="register-distributor-hint">
+                Un administrador revisara tu solicitud antes de habilitar el canal y los precios mayoristas.
+              </p>
+            )}
             {errors.role && <div className="alert error">{errors.role}</div>}
           </div>
 
