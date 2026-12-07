@@ -1,15 +1,15 @@
 import React from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
 import { AuthProvider, useAuth } from "./context/authContext";
 import Footer from "./components/footer";
 import Navbar from "./components/Navbar";
+import ScrollToTop from "./components/ScrollToTop";
 import CheckoutSuccess from "./components/checkoutSuccess";
 import About from "./pages/about";
 import AdminDashboard from "./pages/adminDashboard";
-import B2BCatalog from "./pages/b2bCatalog";
 import Cart from "./pages/cart";
 import Catalog from "./pages/catalog";
 import Contact from "./pages/contact";
@@ -22,9 +22,10 @@ import Register from "./pages/register";
 
 function ProtectedRoute({ allowedRoles, children }) {
   const { isLoggedIn, role } = useAuth();
+  const location = useLocation();
 
   if (!isLoggedIn) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
   }
   if (!allowedRoles.includes(role)) {
     return <Navigate to="/" replace />;
@@ -36,6 +37,7 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <ScrollToTop />
         <a href="#main-content" className="skip-link">Saltar al contenido principal</a>
         <Navbar />
         <ToastContainer position="top-right" autoClose={3000} pauseOnHover />
@@ -44,14 +46,8 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/catalog" element={<Catalog />} />
-            <Route
-              path="/catalog/b2b"
-              element={
-                <ProtectedRoute allowedRoles={["distributor", "admin"]}>
-                  <B2BCatalog />
-                </ProtectedRoute>
-              }
-            />
+            {/* El catálogo ya muestra precios mayoristas a los distribuidores; la ruta antigua redirige. */}
+            <Route path="/catalog/b2b" element={<Navigate to="/catalog" replace />} />
             <Route path="/product/:id" element={<ProductDetail />} />
 
             <Route

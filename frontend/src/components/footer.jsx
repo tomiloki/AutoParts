@@ -19,7 +19,7 @@ export default function Footer() {
           <h4>Navegación</h4>
           <ul className="footer-list">
             <li><Link to="/catalog">Catálogo</Link></li>
-            <li><Link to="/catalog/b2b">Canal B2B</Link></li>
+            <li><Link to="/register?tipo=distribuidor">Cuenta de distribuidor</Link></li>
             <li><Link to="/about">Nosotros</Link></li>
             <li><Link to="/contact">Contacto</Link></li>
           </ul>

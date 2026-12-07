@@ -88,7 +88,7 @@ test('customer can add to cart, ir al pago y mantener carrito si no paga', async
   await expect(page.getByTestId('cart-list').locator('li')).toHaveCount(1);
 });
 
-test('product add updates navbar badge and shows inline feedback', async ({ page }) => {
+test('product add updates navbar badge and confirms on the button', async ({ page }) => {
   const user = buildUser();
   await registerAndLogin(page, user);
 
@@ -98,7 +98,7 @@ test('product add updates navbar badge and shows inline feedback', async ({ page
   await addButtons.first().click();
 
   await expect(page.getByTestId('nav-cart-count')).toContainText('1');
-  await expect(page.getByText('Producto agregado al carrito')).toBeVisible();
+  await expect(addButtons.first()).toContainText('Agregado');
 });
 
 test('admin route is protected for unauthenticated users', async ({ page }) => {

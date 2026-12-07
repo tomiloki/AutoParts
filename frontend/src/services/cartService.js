@@ -14,6 +14,9 @@ export const addToCart = async (productId, quantity = 1) => {
     return response.data;
   } catch (err) {
     // Maneja error 400 de stock insuficiente
+    if (err.response?.status === 401) {
+      throw new Error('Tu sesión expiró. Inicia sesión de nuevo.');
+    }
     if (err.response?.status === 400) {
       throw new Error(err.response.data.detail || 'Error al agregar al carrito.');
     }

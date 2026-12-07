@@ -177,7 +177,7 @@ export default function CheckoutSuccess() {
 
         <div className="totals">
           {order?.total_with_tax !== undefined ? (
-            <PriceSummary amounts={orderAmounts(order)} lineClassName="subtotal" totalClassName="total" totalLabel="Total pagado" />
+            <PriceSummary amounts={orderAmounts(order)} totalLabel="Total pagado" />
           ) : (
             <p className="total">Total pagado: ${formatCLP(paidAmount)} CLP</p>
           )}

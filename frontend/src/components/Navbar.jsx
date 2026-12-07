@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronDown, LogOut, Search, ShoppingCart, User } from 'lucide-react';
+import { ChevronDown, LogOut, Menu, Search, ShoppingCart, User } from 'lucide-react';
 
 import { useAuth } from '../context/authContext';
 import { getCartItems } from '../services/cartService';
@@ -69,13 +69,6 @@ export default function Navbar() {
     };
   }, [loadCartCount]);
 
-  const catalogPath = useMemo(() => {
-    if (isLoggedIn && (role === 'distributor' || role === 'admin')) {
-      return '/catalog/b2b';
-    }
-    return '/catalog';
-  }, [isLoggedIn, role]);
-
   const handleSearch = (event) => {
     event.preventDefault();
     const raw = query.trim();
@@ -85,111 +78,131 @@ export default function Navbar() {
     const matchedCategory = categories.find((cat) => normalize(cat.name).includes(term));
 
     if (matchedCategory) {
-      navigate(`${catalogPath}?category=${matchedCategory.id}`);
+      navigate(`/catalog?category=${matchedCategory.id}`);
     } else {
-      navigate(`${catalogPath}?q=${encodeURIComponent(raw)}`);
+      navigate(`/catalog?q=${encodeURIComponent(raw)}`);
     }
 
     setQuery('');
     setCatsOpen(false);
   };
 
+  const isB2B = isLoggedIn && (role === 'distributor' || role === 'admin');
+
   return (
-    <header className="navbar">
-      <div className="navbar-inner page-shell">
-        <Link to="/" className="brand" aria-label="AutoParts inicio">
-          <span className="b1">AUTO</span>
-          <span className="b2">PARTS</span>
-        </Link>
+    <header className="site-header">
+      <div className="header-main">
+        <div className="page-shell header-main-inner">
+          <Link to="/" className="brand" aria-label="AutoParts inicio">
+            <span className="brand-mark" aria-hidden="true">AP</span>
+            <span className="brand-name">AutoParts</span>
+          </Link>
 
-        <nav className="menu" aria-label="Navegación principal">
-          <Link to={catalogPath} className="menu-link" data-testid="nav-catalog-link">Catálogo</Link>
+          <form className="header-search" onSubmit={handleSearch} role="search" aria-label="Buscar productos">
+            <input
+              type="search"
+              name="search"
+              autoComplete="off"
+              placeholder="Buscar por producto, marca, SKU o categoría"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              data-testid="nav-search-input"
+            />
+            <button type="submit" aria-label="Buscar">
+              <Search size={18} aria-hidden="true" />
+            </button>
+          </form>
 
+          <div className="header-actions">
+            {isLoggedIn ? (
+              <>
+                <Link to="/profile" className="header-action" data-testid="nav-profile-link">
+                  <User size={20} aria-hidden="true" />
+                  <span>Mi cuenta</span>
+                </Link>
+                <Link to="/cart" className="header-action" data-testid="nav-cart-link">
+                  <span className="cart-icon">
+                    <ShoppingCart size={20} aria-hidden="true" />
+                    {cartCount > 0 && (
+                      <span className="cart-badge" data-testid="nav-cart-count">
+                        {cartCount > 99 ? '99+' : cartCount}
+                      </span>
+                    )}
+                  </span>
+                  <span>Carrito</span>
+                </Link>
+                <button
+                  onClick={logout}
+                  className="header-action header-logout"
+                  aria-label="Cerrar sesión"
+                  title="Cerrar sesión"
+                  type="button"
+                  data-testid="nav-logout-btn"
+                >
+                  <LogOut size={18} aria-hidden="true" />
+                </button>
+              </>
+            ) : (
+              <>
+                <Link to="/login" className="btn-secondary" data-testid="nav-login-link">Iniciar sesión</Link>
+                <Link to="/register" className="btn-primary" data-testid="nav-register-link">Crear cuenta</Link>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <nav className="header-nav" aria-label="Navegación principal">
+        <div className="page-shell header-nav-inner">
           <div className="menu-dropdown" ref={dropdownRef}>
             <button
               type="button"
-              className="menu-link menu-dropdown-trigger"
+              className="categories-trigger"
               onClick={() => setCatsOpen((value) => !value)}
               aria-expanded={catsOpen}
-              aria-haspopup="menu"
+              aria-haspopup="true"
             >
-              Categorías <ChevronDown size={14} className={catsOpen ? 'rot' : ''} aria-hidden="true" />
+              <Menu size={16} aria-hidden="true" />
+              Categorías
+              <ChevronDown size={14} className={catsOpen ? 'rot' : ''} aria-hidden="true" />
             </button>
-            <ul className={`dropdown ${catsOpen ? 'show' : ''}`} aria-label="Categorías">
-              {categories.map((category) => (
-                <li key={category.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigate(`${catalogPath}?category=${category.id}`);
-                      setCatsOpen(false);
-                    }}
-                  >
-                    {category.name}
-                  </button>
+            {catsOpen && (
+              <ul className="categories-menu" aria-label="Categorías">
+                <li className="categories-menu-all">
+                  <Link to="/catalog" onClick={() => setCatsOpen(false)} data-testid="nav-catalog-link">
+                    Ver todo el catálogo
+                  </Link>
                 </li>
-              ))}
-            </ul>
+                {categories.map((category) => (
+                  <li key={category.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigate(`/catalog?category=${category.id}`);
+                        setCatsOpen(false);
+                      }}
+                    >
+                      {category.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
-          <Link to="/about" className="menu-link" data-testid="nav-about-link">Nosotros</Link>
-          <Link to="/contact" className="menu-link" data-testid="nav-contact-link">Contacto</Link>
-          {isLoggedIn && role === 'admin' && (
-            <Link to="/admin-app" className="menu-link" data-testid="nav-admin-link">Backoffice</Link>
-          )}
-        </nav>
-
-        <form className="search" onSubmit={handleSearch} aria-label="Buscar productos">
-          <input
-            type="search"
-            name="search"
-            autoComplete="off"
-            placeholder="Buscar producto, marca o categoría"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            data-testid="nav-search-input"
-          />
-          <button type="submit" aria-label="Buscar">
-            <Search size={16} aria-hidden="true" />
-          </button>
-        </form>
-
-        <div className="actions">
-          {isLoggedIn && (
-            <Link to="/cart" className="act-icon cart-icon" aria-label="Carrito" data-testid="nav-cart-link">
-              <ShoppingCart size={20} aria-hidden="true" />
-              {cartCount > 0 && (
-                <span className="cart-badge" data-testid="nav-cart-count">
-                  {cartCount > 99 ? '99+' : cartCount}
-                </span>
-              )}
-            </Link>
-          )}
-
-          {isLoggedIn ? (
-            <>
-              <Link to="/profile" className="act-icon" aria-label="Perfil" data-testid="nav-profile-link">
-                <User size={20} aria-hidden="true" />
-              </Link>
-              <button
-                onClick={logout}
-                className="act-icon"
-                aria-label="Cerrar sesión"
-                type="button"
-                data-testid="nav-logout-btn"
-              >
-                <LogOut size={20} aria-hidden="true" />
-              </button>
-            </>
-          ) : (
-            <>
-              <Link to="/login" className="act-btn" data-testid="nav-login-link">Iniciar sesión</Link>
-              <Link to="/register" className="act-btn reg" data-testid="nav-register-link">Crear cuenta</Link>
-            </>
-          )}
+          <div className="nav-links">
+            <Link to="/catalog" className="nav-link">Catálogo</Link>
+            {!isB2B && (
+              <Link to="/register?tipo=distribuidor" className="nav-link">Distribuidores</Link>
+            )}
+            <Link to="/about" className="nav-link" data-testid="nav-about-link">Nosotros</Link>
+            <Link to="/contact" className="nav-link" data-testid="nav-contact-link">Contacto</Link>
+            {isLoggedIn && role === 'admin' && (
+              <Link to="/admin-app" className="nav-link" data-testid="nav-admin-link">Backoffice</Link>
+            )}
+          </div>
         </div>
-      </div>
+      </nav>
     </header>
   );
 }
-

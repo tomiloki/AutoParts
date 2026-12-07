@@ -1,16 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { toast } from 'react-toastify';
 
-import { addToCart } from '../services/cartService';
 import '../styles/productCard.css';
+import AddToCartButton from './AddToCartButton';
 import ProductImage from './ProductImage';
 
 export default function ProductCard({ product }) {
   const navigate = useNavigate();
-  const [feedback, setFeedback] = useState(null);
-  const feedbackTimerRef = useRef(null);
   const outOfStock = product.quantity <= 0;
 
   const priceToDisplay = useMemo(() => {
@@ -20,89 +16,61 @@ export default function ProductCard({ product }) {
     return Number(product.price);
   }, [product]);
 
-  const priceLabel = product.is_b2b_price ? 'Precio mayorista neto (+ IVA)' : 'Precio (IVA incluido)';
+  const priceLabel = product.is_b2b_price ? 'Neto + IVA' : 'IVA incluido';
 
   const handleViewDetail = () => {
     navigate(`/product/${product.id}`);
   };
 
-  useEffect(() => {
-    return () => {
-      if (feedbackTimerRef.current) {
-        clearTimeout(feedbackTimerRef.current);
-      }
-    };
-  }, []);
-
-  const setTransientFeedback = (type, message) => {
-    if (feedbackTimerRef.current) {
-      clearTimeout(feedbackTimerRef.current);
-    }
-    setFeedback({ type, message });
-    feedbackTimerRef.current = setTimeout(() => setFeedback(null), 2300);
-  };
-
-  const handleAddToCart = async () => {
-    try {
-      await addToCart(product.id, 1);
-      setTransientFeedback('success', 'Producto agregado al carrito');
-    } catch (err) {
-      setTransientFeedback('error', 'No se pudo agregar al carrito');
-      toast.error(err?.message || 'No se pudo agregar el producto al carrito.', {
-        toastId: `cart-add-error-${product.id}`,
-      });
-    }
-  };
+  const formattedPrice = `$${Math.round(priceToDisplay).toLocaleString('es-CL')}`;
 
   return (
-    <motion.article
+    <article
       className={`product-card ${outOfStock ? 'sold-out' : ''}`}
       data-testid={`product-card-${product.id}`}
-      initial={{ opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.2 }}
-      transition={{ duration: 0.25 }}
     >
-      <p className="badge">{product.category.name}</p>
-      {outOfStock && <div className="overlay" aria-hidden="true">Agotado</div>}
-
-      <div className="image-container">
+      <button
+        type="button"
+        className="product-card-media"
+        onClick={handleViewDetail}
+        aria-label={`Ver ${product.name}`}
+        tabIndex={-1}
+      >
         <ProductImage src={product.image} alt={product.name} category={product.category?.name} loading="lazy" width="480" height="360" />
-      </div>
+        {outOfStock && <span className="product-card-flag">Agotado</span>}
+      </button>
 
-      <h3 className="product-name">{product.name}</h3>
-      <p className="product-sku">SKU: {product.sku}</p>
-      <p className="product-price-label">{priceLabel}</p>
-      <p className="product-price">${Math.round(priceToDisplay).toLocaleString('es-CL')}</p>
-      <p className={`product-stock ${outOfStock ? 'out' : 'in'}`}>
-        {outOfStock ? 'Sin stock' : `Stock disponible: ${product.quantity}`}
-      </p>
+      <div className="product-card-body">
+        <p className="product-card-category">{product.category?.name}</p>
+        <h3 className="product-name">
+          <button
+            type="button"
+            className="product-name-link"
+            onClick={handleViewDetail}
+            data-testid={`product-detail-btn-${product.id}`}
+          >
+            {product.name}
+          </button>
+        </h3>
+        <p className="product-sku">SKU {product.sku}</p>
 
-      <div className="card-actions">
-        <button
-          type="button"
-          className="btn-secondary detail-btn"
-          onClick={handleViewDetail}
-          data-testid={`product-detail-btn-${product.id}`}
-        >
-          Ver detalle
-        </button>
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={handleAddToCart}
-          disabled={outOfStock}
-          data-testid={`product-add-btn-${product.id}`}
-        >
-          {outOfStock ? 'Agotado' : 'Agregar'}
-        </button>
+        <div className="product-card-footer">
+          <div>
+            <p className="product-price">{formattedPrice}</p>
+            <p className="product-price-label">{priceLabel}</p>
+          </div>
+          <p className={`product-stock ${outOfStock ? 'out' : 'in'}`}>
+            {outOfStock ? 'Sin stock' : `${product.quantity} en stock`}
+          </p>
+        </div>
+
+        <AddToCartButton
+          productId={product.id}
+          outOfStock={outOfStock}
+          className="btn-sm product-add-btn"
+          testId={`product-add-btn-${product.id}`}
+        />
       </div>
-      {feedback && (
-        <p className={`cart-feedback ${feedback.type}`} role="status" aria-live="polite">
-          {feedback.message}
-        </p>
-      )}
-    </motion.article>
+    </article>
   );
 }
-

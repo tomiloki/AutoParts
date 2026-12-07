@@ -4,6 +4,10 @@ E-commerce full-stack de repuestos automotrices con canal minorista (B2C), canal
 
 ![Inicio de AutoParts](docs/screenshots/home.jpg)
 
+| Catálogo | Detalle de producto |
+| --- | --- |
+| ![Catálogo](docs/screenshots/catalogo.jpg) | ![Detalle de producto](docs/screenshots/producto.jpg) |
+
 ## Stack
 
 - **Backend:** Django + Django REST Framework, autenticación JWT, Webpay (integración)
@@ -51,7 +55,15 @@ E-commerce full-stack de repuestos automotrices con canal minorista (B2C), canal
    - API: `http://localhost:8000/api`
    - Swagger UI: `http://localhost:8000/api/docs/swagger/`
 
-Al iniciar, el stack carga datos de demostración (productos y usuarios `admin_portfolio`, `cliente_demo` y `dist_demo`). Para desactivarlo, define `BOOTSTRAP_PORTFOLIO=false` en el `.env` raíz. Para reponer el stock de demostración:
+Al iniciar, el stack carga productos y cuentas de demostración. En la página de login hay botones que completan usuario y contraseña:
+
+| Rol | Usuario | Contraseña |
+| --- | --- | --- |
+| Cliente | `cliente_demo` | `local-demo-customer-password` |
+| Distribuidor | `dist_demo` | `local-demo-distributor-password` |
+| Administrador | `admin_portfolio` | `local-demo-admin-password` |
+
+Los valores se definen en `backend/.env` (variables `PORTFOLIO_*`). Para desactivar los datos de demostración, define `BOOTSTRAP_PORTFOLIO=false` en el `.env` raíz. Para reponer el stock de demostración:
 
 ```bash
 docker compose exec backend python manage.py bootstrap_portfolio --reset-stock

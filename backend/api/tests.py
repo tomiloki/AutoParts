@@ -21,6 +21,7 @@ from .models import CartItem, Category, Order, OrderItem, Payment, Product, User
 from .services import compute_total_with_tax, expire_stale_orders
 
 
+@override_settings(WEBPAY_COMMERCE_CODE="test-commerce", WEBPAY_API_KEY="test-key")
 class EcommerceApiTests(APITestCase):
     def setUp(self):
         # Los contadores de throttling viven en la cache; se limpian para que cada test parta de cero.
@@ -457,6 +458,19 @@ class EcommerceApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
         self.assertIn("Disco de freno", response.data["detail"][0])
+        mock_post.assert_not_called()
+
+    @override_settings(WEBPAY_COMMERCE_CODE="", WEBPAY_API_KEY="")
+    @patch("api.webpay_views.requests.post")
+    def test_webpay_init_explains_missing_credentials(self, mock_post):
+        order = Order.objects.create(user=self.customer)
+        OrderItem.objects.create(order=order, product=self.product, quantity=1, price=Decimal("10000"))
+        self.authenticate("customer1")
+
+        response = self.client.post("/api/webpay/init/", {"order_id": order.id}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        self.assertIn("WEBPAY_COMMERCE_CODE", response.data["error"])
         mock_post.assert_not_called()
 
     def test_admin_cannot_delete_product_with_orders(self):

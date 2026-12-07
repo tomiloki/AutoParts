@@ -1,5 +1,5 @@
 import React from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import App from './App';
@@ -7,6 +7,7 @@ import Navbar from './components/Navbar';
 import CheckoutSuccess from './components/checkoutSuccess';
 import ProductCard from './components/productCard';
 import Cart from './pages/cart';
+import Home from './pages/home';
 import Catalog from './pages/catalog';
 import { UsersTable } from './pages/admin/AdminDashboardSections';
 import Login from './pages/login';
@@ -119,6 +120,7 @@ test('catalog shows a recoverable error state when product loading fails', async
 
 test('product card adds a product to cart and shows inline feedback', async () => {
   addToCart.mockResolvedValue({ id: 1 });
+  authContext.useAuth.mockReturnValue({ isLoggedIn: true, role: 'customer' });
 
   renderWithRouter(<ProductCard product={sampleProduct} />);
   fireEvent.click(screen.getByTestId('product-add-btn-10'));
@@ -154,9 +156,10 @@ test('distributor cart shows net prices and adds IVA', async () => {
   renderWithRouter(<Cart />);
 
   expect(await screen.findByText(/neto mayorista/)).toBeInTheDocument();
-  expect(screen.getByText('Neto: $14.790 CLP')).toBeInTheDocument();
-  expect(screen.getByText('IVA (19%): $2.810 CLP')).toBeInTheDocument();
-  expect(screen.getByTestId('price-total')).toHaveTextContent('Total: $17.600 CLP');
+  expect(screen.getByText('$14.790 CLP')).toBeInTheDocument();
+  expect(screen.getByText('IVA (19%)')).toBeInTheDocument();
+  expect(screen.getByText('$2.810 CLP')).toBeInTheDocument();
+  expect(screen.getByTestId('price-total')).toHaveTextContent('Total$17.600 CLP');
 });
 
 test('customer cart total is the list price with IVA included', async () => {
@@ -170,8 +173,9 @@ test('customer cart total is the list price with IVA included', async () => {
 
   renderWithRouter(<Cart />);
 
-  expect(await screen.findByTestId('price-total')).toHaveTextContent('Total: $20.000 CLP');
-  expect(screen.getByText('Incluye IVA (19%): $3.193 CLP')).toBeInTheDocument();
+  expect(await screen.findByTestId('price-total')).toHaveTextContent('Total$20.000 CLP');
+  expect(screen.getByText('IVA incluido (19%)')).toBeInTheDocument();
+  expect(screen.getByText('$3.193 CLP')).toBeInTheDocument();
 });
 
 test('users table lets the admin approve or reject distributor requests', () => {
@@ -280,4 +284,73 @@ test('register preselects the distributor account type from the home link', () =
 
   expect(screen.getByTestId('register-role')).toHaveValue('distributor');
   expect(screen.getByTestId('register-distributor-hint')).toBeInTheDocument();
+});
+
+test('home links each category to the filtered catalog and shows featured products', async () => {
+  getCategories.mockResolvedValue([{ id: 3, name: 'Bujías' }]);
+
+  renderWithRouter(<Home />);
+
+  const categoryLink = await screen.findByRole('link', { name: 'Bujías' });
+  expect(categoryLink).toHaveAttribute('href', '/catalog?category=3');
+  expect(await screen.findByText('Filtro premium')).toBeInTheDocument();
+  expect(screen.getByTestId('home-distributor-cta')).toBeInTheDocument();
+});
+
+test('product card sends logged-out visitors to the login page instead of calling the API', () => {
+  render(
+    <MemoryRouter initialEntries={['/catalog']}>
+      <Routes>
+        <Route path="/catalog" element={<ProductCard product={sampleProduct} />} />
+        <Route path="/login" element={<Login />} />
+      </Routes>
+    </MemoryRouter>
+  );
+
+  fireEvent.click(screen.getByTestId('product-add-btn-10'));
+
+  expect(addToCart).not.toHaveBeenCalled();
+  expect(screen.getByTestId('login-form')).toBeInTheDocument();
+  expect(screen.getByText('Inicia sesión para agregar productos al carrito.')).toBeInTheDocument();
+});
+
+test('login fills a demo account and returns to the page the visitor came from', async () => {
+  const login = jest.fn().mockResolvedValue({ success: true });
+  authContext.useAuth.mockReturnValue({ login });
+
+  render(
+    <MemoryRouter initialEntries={[{ pathname: '/login', state: { from: '/product/10' } }]}>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/product/:id" element={<p>Detalle del producto</p>} />
+      </Routes>
+    </MemoryRouter>
+  );
+
+  fireEvent.click(screen.getByTestId('login-demo-customer'));
+  expect(screen.getByTestId('login-username')).toHaveValue('cliente_demo');
+  fireEvent.click(screen.getByTestId('login-submit'));
+
+  expect(await screen.findByText('Detalle del producto')).toBeInTheDocument();
+  expect(login).toHaveBeenCalledWith({ username: 'cliente_demo', password: 'local-demo-customer-password' });
+});
+
+test('add to cart button confirms on the button itself', async () => {
+  addToCart.mockResolvedValue({ id: 1 });
+  authContext.useAuth.mockReturnValue({ isLoggedIn: true, role: 'customer' });
+
+  renderWithRouter(<ProductCard product={sampleProduct} />);
+  const button = screen.getByTestId('product-add-btn-10');
+  fireEvent.click(button);
+
+  await waitFor(() => expect(button).toHaveTextContent('Agregado'));
+  expect(button).toHaveClass('is-added');
+});
+
+test('catalog shows the wholesale notice to distributors', async () => {
+  authContext.useAuth.mockReturnValue({ isLoggedIn: true, role: 'distributor' });
+
+  renderWithRouter(<Catalog />);
+
+  expect(await screen.findByTestId('catalog-b2b-notice')).toBeInTheDocument();
 });

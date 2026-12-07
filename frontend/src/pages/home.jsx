@@ -1,139 +1,163 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { Award, CheckCircle, Truck } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 
+import ProductCard from '../components/productCard';
+import { useAuth } from '../context/authContext';
+import { getCategories } from '../services/categoryService';
+import { getProducts } from '../services/productService';
+import { categoryImageFor } from '../utils/categoryImages';
+import { PRODUCT_PLACEHOLDER } from '../components/ProductImage';
+import '../styles/catalog.css';
 import '../styles/home.css';
 
-const features = [
-  {
-    title: 'Stock al día',
-    copy: 'El stock se descuenta solo cuando el pago se confirma.',
-    icon: Award,
-  },
-  {
-    title: 'Pago con Webpay',
-    copy: 'Pago en ambiente de integración, con reembolso automático si falla la orden.',
-    icon: Truck,
-  },
-  {
-    title: 'Canal para distribuidores',
-    copy: 'Cuentas aprobadas por un administrador, con precio mayorista.',
-    icon: CheckCircle,
-  },
-];
+const FEATURED_COUNT = 5;
+
+// Prefiere productos con stock de categorías distintas para que la portada no repita lo mismo.
+function pickFeatured(products) {
+  const inStock = products.filter((product) => product.quantity > 0);
+  const seen = new Set();
+  const varied = inStock.filter((product) => {
+    const key = product.category?.id;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const rest = inStock.filter((product) => !varied.includes(product));
+  return [...varied, ...rest].slice(0, FEATURED_COUNT);
+}
+
+// Marcas con productos en el catálogo de demostración; cada una busca por nombre.
+const BRANDS = ['Bosch', 'ACDelco', 'TRW', 'Valeo', 'Brembo', 'Denso', 'NGK', 'Mann', 'Monroe', 'Varta', 'Philips', 'Hella'];
 
 export default function Home() {
   const navigate = useNavigate();
+  const { isLoggedIn, role } = useAuth();
+  const isDistributor = isLoggedIn && (role === 'distributor' || role === 'admin');
+  const [categories, setCategories] = useState([]);
+  const [featured, setFeatured] = useState([]);
+  const [loadingProducts, setLoadingProducts] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    getCategories()
+      .then((data) => mounted && setCategories(data))
+      .catch(() => mounted && setCategories([]));
+    getProducts({ page: 1 })
+      .then((data) => {
+        if (!mounted) return;
+        const results = data.results ?? data;
+        setFeatured(pickFeatured(results));
+      })
+      .catch(() => mounted && setFeatured([]))
+      .finally(() => mounted && setLoadingProducts(false));
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   return (
     <main className="home-page fade-in-up">
-      <section className="home-hero" aria-labelledby="home-hero-title">
-        <div className="home-hero-overlay" aria-hidden="true" />
-        <div className="page-shell home-hero-content">
-          <motion.p
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45 }}
-            className="home-kicker"
-          >
-            Repuestos automotrices
-          </motion.p>
-
-          <motion.h1
-            id="home-hero-title"
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.08 }}
-          >
-            Repuestos para tu auto y para tu taller
-          </motion.h1>
-
-          <motion.p
-            className="home-lead"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.15 }}
-          >
-            Compra como cliente o como distribuidor en el mismo catálogo. AutoParts es una tienda ficticia: los pagos
-            usan el ambiente de integración de Webpay y no generan cobros reales.
-          </motion.p>
-
-          <motion.div
-            className="hero-actions"
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, delay: 0.22 }}
-          >
+      <section className="page-shell home-banner" aria-labelledby="home-title">
+        <div className="home-banner-copy">
+          <p className="eyebrow">Repuestos automotrices</p>
+          <h1 id="home-title">Repuestos para tu auto y para tu taller</h1>
+          <p>
+            Frenos, filtros, encendido, suspensión y más, con precio para clientes finales y para distribuidores.
+          </p>
+          <div className="home-banner-actions">
             <button type="button" className="btn-primary" onClick={() => navigate('/catalog')}>
               Ver catálogo
             </button>
-            <button type="button" className="btn-secondary" onClick={() => navigate('/catalog/b2b')}>
-              Canal B2B
-            </button>
-          </motion.div>
+            {!isDistributor && (
+              <Link to="/register?tipo=distribuidor" className="home-banner-link">
+                Soy distribuidor <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            )}
+          </div>
+        </div>
+        <div className="home-banner-media" aria-hidden="true">
+          <img src="/categorias/discos-de-freno.jpg" alt="" />
         </div>
       </section>
 
-      <section className="page-shell feature-strip" aria-label="Características de la tienda">
-        {features.map((feature, index) => {
-          const Icon = feature.icon;
-          return (
-            <motion.article
-              className="feature-item"
-              key={feature.title}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.4 }}
-              transition={{ duration: 0.35, delay: index * 0.08 }}
-            >
-              <Icon size={20} aria-hidden="true" />
-              <h3>{feature.title}</h3>
-              <p>{feature.copy}</p>
-            </motion.article>
-          );
-        })}
-      </section>
-
-      <section className="page-shell proof-grid" aria-label="Resumen del proyecto">
-        <div>
-          <h2>Qué puedes probar</h2>
-          <p>
-            El flujo completo de una tienda: desde buscar un repuesto hasta que el administrador ve la venta en el backoffice.
-          </p>
+      <section className="page-shell home-section" aria-labelledby="home-categories-title">
+        <div className="section-head">
+          <h2 id="home-categories-title">Comprar por categoría</h2>
+          <Link to="/catalog" className="section-link">Ver todo</Link>
         </div>
-        <ul>
-          <li><strong>80</strong> productos de demostración en 16 categorías.</li>
-          <li><strong>B2C y B2B</strong> con precios distintos según el rol.</li>
-          <li><strong>Backoffice</strong> para productos, órdenes, pagos y usuarios.</li>
+        <ul className="category-grid" data-testid="home-categories">
+          {categories.map((category) => (
+            <li key={category.id}>
+              <Link to={`/catalog?category=${category.id}`} className="category-tile">
+                <span className="category-tile-media">
+                  <img
+                    src={categoryImageFor(category.name) || PRODUCT_PLACEHOLDER}
+                    alt=""
+                    loading="lazy"
+                    width="320"
+                    height="240"
+                  />
+                </span>
+                <span className="category-tile-name">{category.name}</span>
+              </Link>
+            </li>
+          ))}
         </ul>
       </section>
 
-      <section className="page-shell distributor-panel" aria-labelledby="dist-title">
-        <div>
-          <h2 id="dist-title">Acceso para distribuidores</h2>
-          <p>
-            Los talleres y tiendas pueden pedir una cuenta mayorista para comprar con precio de distribuidor.
-          </p>
+      <section className="page-shell home-section" aria-labelledby="home-featured-title">
+        <div className="section-head">
+          <h2 id="home-featured-title">Productos destacados</h2>
+          <Link to="/catalog" className="section-link">Ver catálogo</Link>
         </div>
+        {loadingProducts ? (
+          <div className="product-grid featured-grid" aria-hidden="true">
+            {Array.from({ length: FEATURED_COUNT }).map((_, index) => (
+              <div key={index} className="catalog-skeleton-card skeleton" />
+            ))}
+          </div>
+        ) : (
+          <div className="product-grid featured-grid">
+            {featured.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        )}
+      </section>
 
-        <div className="distributor-steps">
-          <ol>
-            <li>Crea tu cuenta y elige el tipo &quot;Distribuidor&quot;.</li>
-            <li>Un administrador revisa y aprueba la solicitud desde el backoffice.</li>
-            <li>Con la cuenta aprobada accedes al canal B2B y a los precios mayoristas.</li>
-          </ol>
+      <section className="page-shell home-section" aria-labelledby="home-brands-title">
+        <div className="section-head">
+          <h2 id="home-brands-title">Marcas destacadas</h2>
+        </div>
+        <ul className="brand-grid">
+          {BRANDS.map((brand) => (
+            <li key={brand}>
+              <Link to={`/catalog?q=${encodeURIComponent(brand)}`} className="brand-tile">{brand}</Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {!isDistributor && (
+        <section className="page-shell b2b-strip" aria-labelledby="home-b2b-title">
+          <div>
+            <h2 id="home-b2b-title">¿Tienes un taller o una tienda?</h2>
+            <p>
+              Solicita una cuenta de distribuidor. Cuando un administrador la aprueba, ves precios mayoristas netos en
+              todo el catálogo.
+            </p>
+          </div>
           <button
             type="button"
-            className="btn-primary"
+            className="btn-secondary"
             onClick={() => navigate('/register?tipo=distribuidor')}
             data-testid="home-distributor-cta"
           >
             Solicitar cuenta de distribuidor
           </button>
-        </div>
-      </section>
+        </section>
+      )}
     </main>
   );
 }
-

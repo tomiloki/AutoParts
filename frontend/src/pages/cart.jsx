@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { toast, ToastContainer } from 'react-toastify';
+import { toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
 import { getCartItems, removeCartItem, updateCartItem } from '../services/cartService';
@@ -101,8 +101,6 @@ export default function Cart() {
 
   return (
     <main className="page-shell cart-page fade-in-up">
-      <ToastContainer position="top-right" autoClose={2800} pauseOnHover />
-
       <header className="cart-header">
         <h1>Carrito</h1>
         <p>Revisa las cantidades y continúa al pago cuando estés listo.</p>
@@ -183,7 +181,7 @@ export default function Cart() {
 
         <aside className="cart-summary-panel">
           <h2>Resumen</h2>
-          <PriceSummary amounts={amounts} lineClassName="summary-tax" totalClassName="summary-total" />
+          <PriceSummary amounts={amounts} />
 
           <button
             type="button"
