@@ -3,7 +3,7 @@
 .auth-page {
   display: flex;
   justify-content: center;
-  padding: var(--space-7) var(--space-4);
+  padding: var(--space-5) var(--space-4) var(--space-7);
 }
 
 .auth-card {
@@ -21,7 +21,7 @@
 }
 
 .auth-card h1 {
-  margin: 0 0 var(--space-5);
+  margin: 0 0 var(--space-4);
   font-size: 1.35rem;
   text-align: center;
 }
@@ -111,6 +111,60 @@
   margin: var(--space-2) 0 0;
   color: var(--text-3);
   font-size: 0.82rem;
+}
+
+.demo-accounts {
+  margin-bottom: var(--space-5);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.demo-accounts h2 {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.demo-accounts p {
+  margin: 0.2rem 0 var(--space-3);
+  color: var(--text-3);
+  font-size: 0.82rem;
+}
+
+.demo-accounts-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.demo-account {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.5rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.demo-account:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.demo-account-role {
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.demo-account-user {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 0.74rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (max-width: 480px) {

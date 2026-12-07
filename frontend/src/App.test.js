@@ -1,5 +1,5 @@
 import React from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import App from './App';
@@ -120,6 +120,7 @@ test('catalog shows a recoverable error state when product loading fails', async
 
 test('product card adds a product to cart and shows inline feedback', async () => {
   addToCart.mockResolvedValue({ id: 1 });
+  authContext.useAuth.mockReturnValue({ isLoggedIn: true, role: 'customer' });
 
   renderWithRouter(<ProductCard product={sampleProduct} />);
   fireEvent.click(screen.getByTestId('product-add-btn-10'));
@@ -292,4 +293,42 @@ test('home links each category to the filtered catalog and shows featured produc
   expect(categoryLink).toHaveAttribute('href', '/catalog?category=3');
   expect(await screen.findByText('Filtro premium')).toBeInTheDocument();
   expect(screen.getByTestId('home-distributor-cta')).toBeInTheDocument();
+});
+
+test('product card sends logged-out visitors to the login page instead of calling the API', () => {
+  render(
+    <MemoryRouter initialEntries={['/catalog']}>
+      <Routes>
+        <Route path="/catalog" element={<ProductCard product={sampleProduct} />} />
+        <Route path="/login" element={<Login />} />
+      </Routes>
+    </MemoryRouter>
+  );
+
+  fireEvent.click(screen.getByTestId('product-add-btn-10'));
+
+  expect(addToCart).not.toHaveBeenCalled();
+  expect(screen.getByTestId('login-form')).toBeInTheDocument();
+  expect(screen.getByText('Inicia sesión para agregar productos al carrito.')).toBeInTheDocument();
+});
+
+test('login fills a demo account and returns to the page the visitor came from', async () => {
+  const login = jest.fn().mockResolvedValue({ success: true });
+  authContext.useAuth.mockReturnValue({ login });
+
+  render(
+    <MemoryRouter initialEntries={[{ pathname: '/login', state: { from: '/product/10' } }]}>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/product/:id" element={<p>Detalle del producto</p>} />
+      </Routes>
+    </MemoryRouter>
+  );
+
+  fireEvent.click(screen.getByTestId('login-demo-customer'));
+  expect(screen.getByTestId('login-username')).toHaveValue('cliente_demo');
+  fireEvent.click(screen.getByTestId('login-submit'));
+
+  expect(await screen.findByText('Detalle del producto')).toBeInTheDocument();
+  expect(login).toHaveBeenCalledWith({ username: 'cliente_demo', password: 'local-demo-customer-password' });
 });

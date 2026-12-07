@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/authContext';
 import { Eye, EyeOff } from 'lucide-react';
+import { DEMO_ACCOUNTS } from '../constants/demoAccounts';
 import '../styles/auth.css';
 
 export default function Login() {
@@ -10,6 +11,8 @@ export default function Login() {
   const location = useLocation();
 
   const successMessage = location.state?.message || '';
+  const notice = location.state?.notice || '';
+  const redirectTo = location.state?.from || '/catalog';
   const [form, setForm] = useState({ username: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -27,7 +30,7 @@ export default function Login() {
     try {
       const response = await login(form);
       if (response.success) {
-        navigate('/catalog');
+        navigate(redirectTo, { replace: true });
       } else {
         setError(response.error || 'Usuario o contraseña incorrectos.');
       }
@@ -43,8 +46,32 @@ export default function Login() {
       <div className="auth-card">
         <h1>Iniciar sesión</h1>
 
+        {notice && <div className="alert info" role="status">{notice}</div>}
         {successMessage && <div className="alert success">{successMessage}</div>}
         {error && <div className="alert error">{error}</div>}
+
+        <section className="demo-accounts" aria-labelledby="demo-accounts-title">
+          <h2 id="demo-accounts-title">Cuentas de demostración</h2>
+          <p>Elige una para completar usuario y contraseña.</p>
+          <div className="demo-accounts-list">
+            {DEMO_ACCOUNTS.map((account) => (
+              <button
+                key={account.id}
+                type="button"
+                className="demo-account"
+                onClick={() => {
+                  setForm({ username: account.username, password: account.password });
+                  setError('');
+                }}
+                disabled={loading}
+                data-testid={`login-demo-${account.id}`}
+              >
+                <span className="demo-account-role">{account.label}</span>
+                <span className="demo-account-user">{account.username}</span>
+              </button>
+            ))}
+          </div>
+        </section>
 
         <form onSubmit={handleSubmit} noValidate data-testid="login-form">
           <div className="form-field">

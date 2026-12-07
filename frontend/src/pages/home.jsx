@@ -7,9 +7,10 @@ import { getCategories } from '../services/categoryService';
 import { getProducts } from '../services/productService';
 import { categoryImageFor } from '../utils/categoryImages';
 import { PRODUCT_PLACEHOLDER } from '../components/ProductImage';
+import '../styles/catalog.css';
 import '../styles/home.css';
 
-const FEATURED_COUNT = 4;
+const FEATURED_COUNT = 5;
 
 // Prefiere productos con stock de categorías distintas para que la portada no repita lo mismo.
 function pickFeatured(products) {
@@ -118,13 +119,13 @@ export default function Home() {
           <Link to="/catalog" className="section-link">Ver catálogo</Link>
         </div>
         {loadingProducts ? (
-          <div className="featured-grid" aria-hidden="true">
+          <div className="product-grid featured-grid" aria-hidden="true">
             {Array.from({ length: FEATURED_COUNT }).map((_, index) => (
-              <div key={index} className="featured-skeleton skeleton" />
+              <div key={index} className="catalog-skeleton-card skeleton" />
             ))}
           </div>
         ) : (
-          <div className="featured-grid">
+          <div className="product-grid featured-grid">
             {featured.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}

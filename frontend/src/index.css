@@ -309,6 +309,11 @@ label {
   color: var(--success);
 }
 
+.alert.info {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+
 .skeleton {
   position: relative;
   overflow: hidden;

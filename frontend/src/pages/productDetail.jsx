@@ -7,10 +7,12 @@ import { addToCart } from '../services/cartService';
 import { getProductById } from '../services/productService';
 import '../styles/productDetail.css';
 import ProductImage from '../components/ProductImage';
+import { useLoginRedirect } from '../hooks/useLoginRedirect';
 
 export default function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const ensureLoggedIn = useLoginRedirect();
 
   const [product, setProduct] = useState(null);
   const [qty, setQty] = useState(1);
@@ -62,6 +64,7 @@ export default function ProductDetail() {
 
   const onAdd = async () => {
     if (!product) return;
+    if (!ensureLoggedIn('Inicia sesión para agregar productos al carrito.')) return;
     try {
       await addToCart(product.id, qty);
       setAddFeedback({ type: 'success', text: 'Producto agregado al carrito' });

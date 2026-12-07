@@ -5,9 +5,11 @@ import { toast } from 'react-toastify';
 import { addToCart } from '../services/cartService';
 import '../styles/productCard.css';
 import ProductImage from './ProductImage';
+import { useLoginRedirect } from '../hooks/useLoginRedirect';
 
 export default function ProductCard({ product }) {
   const navigate = useNavigate();
+  const ensureLoggedIn = useLoginRedirect();
   const [feedback, setFeedback] = useState(null);
   const feedbackTimerRef = useRef(null);
   const outOfStock = product.quantity <= 0;
@@ -42,6 +44,7 @@ export default function ProductCard({ product }) {
   };
 
   const handleAddToCart = async () => {
+    if (!ensureLoggedIn('Inicia sesión para agregar productos al carrito.')) return;
     try {
       await addToCart(product.id, 1);
       setTransientFeedback('success', 'Producto agregado al carrito');

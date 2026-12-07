@@ -194,15 +194,9 @@
 }
 
 /* Destacados */
-.featured-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-
-.featured-skeleton {
-  height: 340px;
-  border-radius: var(--radius-md);
+/* Mismo tamaño de tarjeta que el catálogo: una fila de cinco */
+.product-grid.featured-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 /* Franja B2B */
@@ -237,8 +231,12 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .featured-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .product-grid.featured-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .product-grid.featured-grid > :nth-child(n + 4) {
+    display: none;
   }
 }
 
@@ -282,8 +280,12 @@
   }
 }
 
-@media (max-width: 420px) {
-  .featured-grid {
-    grid-template-columns: 1fr;
+@media (max-width: 640px) {
+  .product-grid.featured-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .product-grid.featured-grid > :nth-child(n + 3) {
+    display: none;
   }
 }
