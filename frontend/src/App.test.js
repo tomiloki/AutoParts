@@ -5,10 +5,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 import Navbar from './components/Navbar';
 import ProductCard from './components/productCard';
+import Cart from './pages/cart';
 import Catalog from './pages/catalog';
+import { UsersTable } from './pages/admin/AdminDashboardSections';
 import Login from './pages/login';
 import * as authContext from './context/authContext';
-import { addToCart } from './services/cartService';
+import { addToCart, getCartItems } from './services/cartService';
 import { getCategories } from './services/categoryService';
 import { getProducts } from './services/productService';
 
@@ -129,4 +131,47 @@ test('navbar renders cart badge using authenticated cart state', async () => {
   renderWithRouter(<Navbar />);
 
   expect(await screen.findByTestId('nav-cart-count')).toHaveTextContent('5');
+});
+
+test('cart totals use the price the backend assigns to the user', async () => {
+  getCartItems.mockResolvedValue([
+    {
+      id: 1,
+      quantity: 2,
+      product: { ...sampleProduct, price: '10000.00', effective_price: 8800, is_b2b_price: true },
+    },
+  ]);
+
+  renderWithRouter(<Cart />);
+
+  expect(await screen.findByText(/precio mayorista/)).toBeInTheDocument();
+  expect(screen.getByText('Subtotal: $17.600 CLP')).toBeInTheDocument();
+  expect(screen.getByText('Total: $20.944 CLP')).toBeInTheDocument();
+});
+
+test('users table lets the admin approve or reject distributor requests', () => {
+  const onRoleChange = jest.fn();
+  const onRejectDistributor = jest.fn();
+  const users = [
+    { id: 7, username: 'taller_sur', email: 'taller@example.com', role: 'customer', distributor_requested: true, is_active: true },
+    { id: 8, username: 'cliente', email: 'cliente@example.com', role: 'customer', distributor_requested: false, is_active: true },
+  ];
+
+  render(
+    <UsersTable
+      users={users}
+      onActiveChange={jest.fn()}
+      onRoleChange={onRoleChange}
+      onRejectDistributor={onRejectDistributor}
+    />
+  );
+
+  expect(screen.getByTestId('admin-pending-distributors')).toHaveTextContent('1 solicitud de distribuidor pendiente.');
+  expect(screen.queryByTestId('approve-distributor-8')).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByTestId('approve-distributor-7'));
+  expect(onRoleChange).toHaveBeenCalledWith(7, 'distributor');
+
+  fireEvent.click(screen.getByTestId('reject-distributor-7'));
+  expect(onRejectDistributor).toHaveBeenCalledWith(7);
 });

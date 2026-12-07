@@ -180,3 +180,10 @@
     grid-template-columns: 1fr;
   }
 }
+
+.admin-pending-note {
+  margin: 0 0 0.6rem;
+  color: #ffd27a;
+  font-size: 0.86rem;
+  font-weight: 700;
+}

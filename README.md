@@ -16,7 +16,8 @@ E-commerce full-stack de repuestos automotrices con canal minorista (B2C), canal
 
 - Catálogo con búsqueda y filtro por categoría.
 - Carrito y órdenes; el stock se descuenta solo cuando Webpay confirma el pago.
-- Control de acceso por rol: cliente (`customer`), distribuidor (`distributor`, con acceso al canal B2B) y administrador (`admin`).
+- Control de acceso por rol: cliente (`customer`), distribuidor (`distributor`, con acceso al canal B2B y precios mayoristas) y administrador (`admin`).
+- Alta de distribuidores con aprobación: quien se registra como distribuidor compra como cliente hasta que un administrador aprueba la solicitud.
 - Backoffice para productos, categorías, órdenes, pagos y usuarios, con métricas básicas.
 - Documentación de la API con OpenAPI (Swagger UI y ReDoc).
 - Logs estructurados en JSON y header `X-Request-ID` para trazar cada request.
@@ -64,7 +65,7 @@ docker compose exec backend python manage.py bootstrap_portfolio --reset-stock
 | Webpay | `POST /api/webpay/init/`, `POST /api/webpay/return/`, `POST /api/webpay/commit/` |
 | Backoffice | `/api/admin/metrics/`, `/api/admin/products/`, `/api/admin/categories/`, `/api/admin/orders/`, `/api/admin/payments/`, `/api/admin/users/` |
 
-El registro público solo permite los roles `customer` y `distributor`. Detalle completo en [docs/API.md](docs/API.md).
+El registro público permite crear cuentas de cliente o solicitar una cuenta de distribuidor. La solicitud queda pendiente hasta que un administrador la aprueba desde el backoffice; recién ahí se habilitan el canal B2B y los precios mayoristas, que el backend aplica al crear cada orden. Detalle completo en [docs/API.md](docs/API.md).
 
 ## Pruebas
 

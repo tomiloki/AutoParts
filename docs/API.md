@@ -9,6 +9,7 @@
 - `POST /api/register/`
   - body: `username`, `email`, `password`, `role`
   - role permitido: `customer`, `distributor`
+  - con `distributor` la cuenta se crea como `customer` y `distributor_requested=true`; el canal B2B y los precios mayoristas se habilitan cuando un admin la aprueba.
 
 - `POST /api/token/`
   - body: `username`, `password`
@@ -39,6 +40,7 @@
 
 Nota de comportamiento:
 - `POST /api/orders/` genera el pedido para pago, pero no vacia carrito ni descuenta stock aun.
+- El precio de cada item lo fija el backend al crear el pedido: lista B2B (`B2B_DISCOUNT_PERCENT`, 12% por defecto) para `distributor` y `admin`, precio normal para el resto. El carrito (`subtotal`) usa la misma regla.
 - El descuento de stock y la conciliacion de carrito se ejecutan al confirmar `POST /api/webpay/commit/` autorizado.
 
 ## Pagos
@@ -61,7 +63,8 @@ Notas:
 - `GET/PATCH /api/admin/orders/`
 - `GET/PATCH /api/admin/payments/`
 - `GET/PATCH /api/admin/users/`
-  - `PATCH` soporta `role` e `is_active`.
+  - `PATCH` soporta `role`, `is_active` y `distributor_requested`.
+  - Aprobar una solicitud de distribuidor: `PATCH {"role": "distributor"}`. Rechazarla: `PATCH {"distributor_requested": false}`.
   - Guardrail: un admin no puede remover su propio rol admin ni desactivar su propio usuario.
 
 ## Health

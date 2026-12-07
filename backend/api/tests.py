@@ -3,6 +3,7 @@ from unittest.mock import Mock, patch
 
 import jwt
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.test import override_settings
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -140,6 +141,104 @@ class EcommerceApiTests(APITestCase):
         self.product.refresh_from_db()
         self.assertEqual(self.product.quantity, 20)
         self.assertEqual(CartItem.objects.filter(user=self.customer).count(), 1)
+
+    def _order_for(self, username, quantity=2):
+        self.client.credentials()
+        self.authenticate(username)
+        add_cart = self.client.post(
+            "/api/cart/",
+            {"product_id": self.product.id, "quantity": quantity},
+            format="json",
+        )
+        self.assertEqual(add_cart.status_code, status.HTTP_201_CREATED)
+        response = self.client.post("/api/orders/", {}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        return response
+
+    @override_settings(B2B_DISCOUNT_PERCENT=12)
+    def test_order_uses_b2b_price_for_distributor(self):
+        response = self._order_for("dist1")
+        self.assertEqual(response.data["items"][0]["price"], 8800.0)
+        self.assertEqual(response.data["total"], 17600.0)
+        order_item = OrderItem.objects.get(order_id=response.data["id"])
+        self.assertEqual(order_item.price, Decimal("8800"))
+
+    @override_settings(B2B_DISCOUNT_PERCENT=12)
+    def test_order_uses_list_price_for_customer(self):
+        response = self._order_for("customer1")
+        self.assertEqual(response.data["items"][0]["price"], 10000.0)
+        self.assertEqual(response.data["total"], 20000.0)
+
+    @override_settings(B2B_DISCOUNT_PERCENT=12)
+    def test_cart_subtotal_matches_user_price(self):
+        for username, expected in (("customer1", 20000.0), ("dist1", 17600.0)):
+            self.client.credentials()
+            self.authenticate(username)
+            self.client.post("/api/cart/", {"product_id": self.product.id, "quantity": 2}, format="json")
+            cart = self.client.get("/api/cart/")
+            items = cart.data["results"] if isinstance(cart.data, dict) else cart.data
+            self.assertEqual(items[0]["subtotal"], expected)
+            self.assertEqual(items[0]["product"]["effective_price"], expected / 2)
+
+    def test_register_as_distributor_creates_pending_request(self):
+        response = self.client.post(
+            "/api/register/",
+            {
+                "username": "nuevo-dist",
+                "email": "nuevo-dist@example.com",
+                "password": self.password,
+                "role": "distributor",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["role"], "customer")
+        self.assertTrue(response.data["distributor_requested"])
+
+        user = User.objects.get(username="nuevo-dist")
+        self.assertEqual(user.role, "customer")
+        self.assertTrue(user.distributor_requested)
+
+        self.authenticate("nuevo-dist")
+        b2b = self.client.get("/api/products/?channel=b2b")
+        self.assertEqual(b2b.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_admin_approves_distributor_request(self):
+        self.customer.distributor_requested = True
+        self.customer.save(update_fields=["distributor_requested"])
+
+        self.authenticate("admin1")
+        response = self.client.patch(
+            f"/api/admin/users/{self.customer.id}/",
+            {"role": "distributor"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.customer.refresh_from_db()
+        self.assertEqual(self.customer.role, "distributor")
+        self.assertFalse(self.customer.distributor_requested)
+
+    def test_admin_rejects_distributor_request(self):
+        self.customer.distributor_requested = True
+        self.customer.save(update_fields=["distributor_requested"])
+
+        self.authenticate("admin1")
+        response = self.client.patch(
+            f"/api/admin/users/{self.customer.id}/",
+            {"distributor_requested": False},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.customer.refresh_from_db()
+        self.assertEqual(self.customer.role, "customer")
+        self.assertFalse(self.customer.distributor_requested)
+
+        reopen = self.client.patch(
+            f"/api/admin/users/{self.customer.id}/",
+            {"distributor_requested": True},
+            format="json",
+        )
+        self.assertEqual(reopen.status_code, status.HTTP_400_BAD_REQUEST)
 
     @patch("api.webpay_views.requests.post")
     @patch("api.webpay_views.requests.put")

@@ -74,6 +74,11 @@ class User(AbstractUser):
         ("admin", _("Administrador")),
     )
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default="customer")
+    distributor_requested = models.BooleanField(
+        default=False,
+        help_text=_("Solicito cuenta de distribuidor y espera aprobacion de un administrador"),
+        verbose_name=_("Solicitud de distribuidor pendiente"),
+    )
 
     class Meta:
         verbose_name = _("Usuario")

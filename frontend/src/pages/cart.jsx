@@ -7,6 +7,10 @@ import { getCartItems, removeCartItem, updateCartItem } from '../services/cartSe
 import { createOrder } from '../services/orderService';
 import '../styles/cart.css';
 
+// Precio unitario que paga el usuario (lista B2B si es distribuidor), calculado por el backend.
+const unitPrice = (product) => Number(product.effective_price ?? product.price);
+const formatCLP = (value) => Math.round(value).toLocaleString('es-CL');
+
 export default function Cart() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -67,7 +71,7 @@ export default function Cart() {
   };
 
   const subtotal = useMemo(
-    () => items.reduce((sum, item) => sum + item.quantity * item.product.price, 0),
+    () => items.reduce((sum, item) => sum + item.quantity * unitPrice(item.product), 0),
     [items]
   );
   const taxRate = 0.19;
@@ -106,7 +110,7 @@ export default function Cart() {
         <ul className="cart-list" data-testid="cart-list">
           {items.map((item) => {
             const { id, quantity, product } = item;
-            const itemSubtotal = quantity * product.price;
+            const itemSubtotal = quantity * unitPrice(product);
 
             return (
               <li key={id} className="cart-item" data-testid={`cart-item-${id}`}>
@@ -119,7 +123,10 @@ export default function Cart() {
                   <img className="item-thumb" src={product.image || '/logo192.png'} alt={product.name} loading="lazy" />
                   <div className="item-meta">
                     <p className="item-name">{product.name}</p>
-                    <p className="item-price">${product.price.toLocaleString('es-CL')}</p>
+                    <p className="item-price">
+                      ${formatCLP(unitPrice(product))}
+                      {product.is_b2b_price && <span className="item-price-tag"> · precio mayorista</span>}
+                    </p>
                   </div>
                 </button>
 
@@ -156,7 +163,7 @@ export default function Cart() {
                     </button>
                   </div>
 
-                  <p className="item-subtotal">${itemSubtotal.toLocaleString('es-CL')}</p>
+                  <p className="item-subtotal">${formatCLP(itemSubtotal)}</p>
                   <button
                     type="button"
                     className="btn-remove"
@@ -174,9 +181,9 @@ export default function Cart() {
 
         <aside className="cart-summary-panel">
           <h2>Resumen</h2>
-          <p className="summary-subtotal">Subtotal: ${subtotal.toLocaleString('es-CL')} CLP</p>
-          <p className="summary-tax">IVA (19%): ${(subtotal * taxRate).toLocaleString('es-CL')} CLP</p>
-          <p className="summary-total">Total: ${total.toLocaleString('es-CL')} CLP</p>
+          <p className="summary-subtotal">Subtotal: ${formatCLP(subtotal)} CLP</p>
+          <p className="summary-tax">IVA (19%): ${formatCLP(subtotal * taxRate)} CLP</p>
+          <p className="summary-total">Total: ${formatCLP(total)} CLP</p>
 
           <button
             type="button"

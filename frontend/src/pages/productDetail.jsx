@@ -108,7 +108,10 @@ export default function ProductDetail() {
           <p className="meta-line">{product.category.name}</p>
           <h1 className="title">{product.name}</h1>
           <p className="sku">SKU: {product.sku}</p>
-          <p className="price">${Number(product.price).toLocaleString('es-CL')} CLP</p>
+          <p className="price">
+            ${Math.round(Number(product.effective_price ?? product.price)).toLocaleString('es-CL')} CLP
+            {product.is_b2b_price && <span className="price-tag"> · precio mayorista</span>}
+          </p>
           <p className={`stock ${outOfStock ? 'out' : 'in'}`}>
             {outOfStock ? 'Estado: agotado' : `Stock disponible: ${product.quantity}`}
           </p>

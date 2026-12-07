@@ -62,6 +62,11 @@ export default function Profile() {
           <h1 data-testid="profile-username">{user.username}</h1>
           <p>{user.email}</p>
           <p>Rol: <strong>{user.role}</strong></p>
+          {user.distributor_requested && (
+            <p className="profile-notice" data-testid="profile-distributor-pending">
+              Solicitud de distribuidor pendiente de aprobacion.
+            </p>
+          )}
         </div>
 
         <div className="profile-actions">
