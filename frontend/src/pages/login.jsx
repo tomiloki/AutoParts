@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/authContext';
 import { Eye, EyeOff } from 'lucide-react';
-import '../styles/login.css';
+import '../styles/auth.css';
 
 export default function Login() {
   const { login } = useAuth();
@@ -39,9 +39,9 @@ export default function Login() {
   };
 
   return (
-    <main className="login-page">
-      <div className="login-card">
-        <h2>Iniciar Sesion</h2>
+    <main className="auth-page">
+      <div className="auth-card">
+        <h1>Iniciar sesión</h1>
 
         {successMessage && <div className="alert success">{successMessage}</div>}
         {error && <div className="alert error">{error}</div>}

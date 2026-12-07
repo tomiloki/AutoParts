@@ -6,6 +6,7 @@ import { toast } from 'react-toastify';
 import { addToCart } from '../services/cartService';
 import { getProductById } from '../services/productService';
 import '../styles/productDetail.css';
+import ProductImage from '../components/ProductImage';
 
 export default function ProductDetail() {
   const { id } = useParams();
@@ -95,8 +96,8 @@ export default function ProductDetail() {
       <article className="product-detail-layout">
         <div className="product-media-wrap">
           {outOfStock && <p className="badge-out">Sin stock</p>}
-          <img
-            src={product.image || '/logo192.png'}
+          <ProductImage
+            src={product.image}
             alt={product.name}
             loading="eager"
             width="900"

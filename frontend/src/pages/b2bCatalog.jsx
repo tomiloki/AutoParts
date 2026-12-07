@@ -1,29 +1,35 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 
+import LoadMore from '../components/LoadMore';
 import ProductCard from '../components/productCard';
+import { usePaginatedProducts } from '../hooks/usePaginatedProducts';
 import { getCategories } from '../services/categoryService';
-import { getProducts } from '../services/productService';
 import '../styles/b2bCatalog.css';
 
 export default function B2BCatalog() {
-  const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState('');
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
 
   useEffect(() => {
     getCategories().then(setCategories).catch(() => setCategories([]));
   }, []);
 
+  // Espera a que el usuario deje de escribir antes de consultar la API.
   useEffect(() => {
-    setLoading(true);
-    getProducts({ channel: 'b2b', category: selectedCategory, q: search })
-      .then((data) => setProducts(data.results ?? data))
-      .catch(() => setProducts([]))
-      .finally(() => setLoading(false));
-  }, [selectedCategory, search]);
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const filters = useMemo(
+    () => ({ channel: 'b2b', category: selectedCategory, q: debouncedSearch }),
+    [selectedCategory, debouncedSearch]
+  );
+  const {
+    products, count, hasMore, loading, loadingMore, error, loadMore, retry,
+  } = usePaginatedProducts(filters);
 
   return (
     <section className="page-shell b2b-page fade-in-up">
@@ -59,14 +65,28 @@ export default function B2BCatalog() {
             <div key={index} className="b2b-card skeleton" style={{ minHeight: '290px' }} />
           ))}
         </div>
+      ) : error ? (
+        <div className="state-panel error" role="status">
+          <p>{error}</p>
+          <button type="button" className="btn-secondary" onClick={retry}>Reintentar</button>
+        </div>
       ) : products.length === 0 ? (
         <p className="state-panel">No hay resultados para este filtro.</p>
       ) : (
-        <div className="b2b-grid">
-          {products.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
+        <>
+          <div className="b2b-grid">
+            {products.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+          <LoadMore
+            shown={products.length}
+            total={count}
+            hasMore={hasMore}
+            loading={loadingMore}
+            onLoadMore={loadMore}
+          />
+        </>
       )}
     </section>
   );

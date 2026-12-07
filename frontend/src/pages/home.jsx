@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Award, CheckCircle, Truck } from 'lucide-react';
@@ -25,13 +25,6 @@ const features = [
 
 export default function Home() {
   const navigate = useNavigate();
-  const [sent, setSent] = useState(false);
-
-  const handleDistributorSubmit = (event) => {
-    event.preventDefault();
-    setSent(true);
-    event.currentTarget.reset();
-  };
 
   return (
     <main className="home-page fade-in-up">
@@ -124,42 +117,21 @@ export default function Home() {
           </p>
         </div>
 
-        <form className="form-distributor" onSubmit={handleDistributorSubmit} noValidate>
-          <label htmlFor="company">Empresa</label>
-          <input id="company" name="company" autoComplete="organization" placeholder="Ej: Taller Ruta Sur" required />
-
-          <label htmlFor="name">Nombre Responsable</label>
-          <input id="name" name="name" autoComplete="name" placeholder="Nombre y apellido" required />
-
-          <label htmlFor="email">Email Corporativo</label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            placeholder="compras@empresa.cl"
-            spellCheck={false}
-            required
-          />
-
-          <label htmlFor="phone">Telefono</label>
-          <input
-            id="phone"
-            name="phone"
-            type="tel"
-            autoComplete="tel"
-            inputMode="tel"
-            placeholder="+56 9 1234 5678"
-            required
-          />
-
-          <button type="submit" className="btn-primary">Solicitar Acceso</button>
-          {sent && (
-            <p className="form-feedback" aria-live="polite">
-              Solicitud enviada. Te contactaremos dentro de 24 horas habiles.
-            </p>
-          )}
-        </form>
+        <div className="distributor-steps">
+          <ol>
+            <li>Crea tu cuenta y elige el tipo &quot;Distribuidor&quot;.</li>
+            <li>Un administrador revisa y aprueba la solicitud desde el backoffice.</li>
+            <li>Con la cuenta aprobada accedes al canal B2B y a los precios mayoristas.</li>
+          </ol>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => navigate('/register?tipo=distribuidor')}
+            data-testid="home-distributor-cta"
+          >
+            Solicitar cuenta de distribuidor
+          </button>
+        </div>
       </section>
     </main>
   );

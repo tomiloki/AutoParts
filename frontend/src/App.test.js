@@ -10,6 +10,8 @@ import Cart from './pages/cart';
 import Catalog from './pages/catalog';
 import { UsersTable } from './pages/admin/AdminDashboardSections';
 import Login from './pages/login';
+import Register from './pages/register';
+import ProductImage from './components/ProductImage';
 import * as authContext from './context/authContext';
 import { addToCart, getCartItems } from './services/cartService';
 import { getCategories } from './services/categoryService';
@@ -212,4 +214,37 @@ test('checkout does not claim success when Webpay rejects the card', async () =>
   renderWithRouter(<CheckoutSuccess />, '/checkout/success?token_ws=tok-2');
 
   expect(await screen.findByTestId('checkout-rejected')).toHaveTextContent('Pago rechazado');
+});
+
+test('catalog loads the next page when the user asks for more products', async () => {
+  getProducts
+    .mockResolvedValueOnce({ count: 2, next: 'page-2', results: [sampleProduct] })
+    .mockResolvedValueOnce({ count: 2, next: null, results: [{ ...sampleProduct, id: 11, name: 'Filtro economico' }] });
+
+  renderWithRouter(<Catalog />);
+
+  expect(await screen.findByText('Mostrando 1 de 2 productos')).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId('load-more-btn'));
+
+  expect(await screen.findByText('Filtro economico')).toBeInTheDocument();
+  expect(screen.getByText('Mostrando 2 de 2 productos')).toBeInTheDocument();
+  expect(screen.queryByTestId('load-more-btn')).not.toBeInTheDocument();
+  expect(getProducts).toHaveBeenLastCalledWith({ q: '', category: '', page: 2 });
+});
+
+test('product image falls back to the placeholder when the photo fails', () => {
+  render(<ProductImage src="/media/products/no-existe.jpg" alt="Filtro premium" />);
+
+  const image = screen.getByAltText('Filtro premium');
+  fireEvent.error(image);
+
+  expect(image).toHaveAttribute('src', '/product-placeholder.svg');
+  expect(image).toHaveAttribute('alt', '');
+});
+
+test('register preselects the distributor account type from the home link', () => {
+  renderWithRouter(<Register />, '/register?tipo=distribuidor');
+
+  expect(screen.getByTestId('register-role')).toHaveValue('distributor');
+  expect(screen.getByTestId('register-distributor-hint')).toBeInTheDocument();
 });

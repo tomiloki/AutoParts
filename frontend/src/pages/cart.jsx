@@ -6,6 +6,7 @@ import 'react-toastify/dist/ReactToastify.css';
 import { getCartItems, removeCartItem, updateCartItem } from '../services/cartService';
 import { createOrder } from '../services/orderService';
 import '../styles/cart.css';
+import ProductImage from '../components/ProductImage';
 
 // Precio unitario que paga el usuario (lista B2B si es distribuidor), calculado por el backend.
 const unitPrice = (product) => Number(product.effective_price ?? product.price);
@@ -120,7 +121,7 @@ export default function Cart() {
                   onClick={() => navigate(`/product/${product.id}`)}
                   aria-label={`Ver detalle de ${product.name}`}
                 >
-                  <img className="item-thumb" src={product.image || '/logo192.png'} alt={product.name} loading="lazy" />
+                  <ProductImage className="item-thumb" src={product.image} alt={product.name} loading="lazy" />
                   <div className="item-meta">
                     <p className="item-name">{product.name}</p>
                     <p className="item-price">

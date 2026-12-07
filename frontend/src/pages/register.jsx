@@ -1,19 +1,20 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/authContext';
 import { Eye, EyeOff } from 'lucide-react';
-import '../styles/register.css';
+import '../styles/auth.css';
 
 export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const [form, setForm] = useState({
     username: '',
     email: '',
     password: '',
     confirmPassword: '',
-    role: 'customer',
+    role: searchParams.get('tipo') === 'distribuidor' ? 'distributor' : 'customer',
   });
   const [errors, setErrors] = useState({});
   const [generalError, setGeneralError] = useState('');
@@ -88,9 +89,9 @@ export default function Register() {
   };
 
   return (
-    <main className="register-page">
-      <div className="register-card">
-        <h2>Crear Cuenta</h2>
+    <main className="auth-page">
+      <div className="auth-card auth-card--wide">
+        <h1>Crear cuenta</h1>
         {generalError && <div className="alert error">{generalError}</div>}
 
         <form onSubmit={handleSubmit} noValidate data-testid="register-form">
