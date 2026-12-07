@@ -128,3 +128,9 @@
     text-align: center;
   }
 }
+
+.checkout-reasons {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--text-mid);
+}

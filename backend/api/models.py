@@ -118,7 +118,8 @@ class Order(models.Model):
 
 class OrderItem(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="items", verbose_name=_("Pedido"))
-    product = models.ForeignKey(Product, on_delete=models.CASCADE, verbose_name=_("Producto"))
+    # PROTECT: un producto con pedidos no se puede borrar, para no perder el historial de ventas.
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, verbose_name=_("Producto"))
     quantity = models.PositiveIntegerField(verbose_name=_("Cantidad"))
     price = models.DecimalField(max_digits=10, decimal_places=2, verbose_name=_("Precio unitario CLP"))
 
@@ -135,12 +136,16 @@ class Payment(models.Model):
     STATUS_INITIATED = "iniciada"
     STATUS_PAID = "pagado"
     STATUS_REJECTED = "rechazado"
+    STATUS_REFUNDED = "reembolsado"
+    STATUS_REFUND_PENDING = "reembolso_pendiente"
 
     STATUS_CHOICES = (
         (STATUS_PENDING, "Pendiente"),
         (STATUS_INITIATED, "Iniciada"),
         (STATUS_PAID, "Pagado"),
         (STATUS_REJECTED, "Rechazado"),
+        (STATUS_REFUNDED, "Reembolsado"),
+        (STATUS_REFUND_PENDING, "Reembolso pendiente"),
     )
 
     order = models.OneToOneField(Order, on_delete=models.CASCADE, verbose_name=_("Pedido"))

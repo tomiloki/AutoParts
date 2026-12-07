@@ -56,8 +56,10 @@ export default function OrderSummary() {
 
       document.body.appendChild(form);
       form.submit();
-    } catch {
-      setError('No fue posible iniciar el pago Webpay.');
+    } catch (err) {
+      const data = err.response?.data;
+      const reason = Array.isArray(data?.detail) ? data.detail.join(' ') : data?.error;
+      setError(reason || 'No fue posible iniciar el pago Webpay.');
       setProcessing(false);
     }
   };
