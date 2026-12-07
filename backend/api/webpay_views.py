@@ -98,6 +98,18 @@ class WebpayInitView(APIView):
                 status=status.HTTP_409_CONFLICT,
             )
 
+        if not (settings.WEBPAY_COMMERCE_CODE and settings.WEBPAY_API_KEY):
+            logger.error("Webpay sin configurar: faltan WEBPAY_COMMERCE_CODE o WEBPAY_API_KEY")
+            return Response(
+                {
+                    "error": (
+                        "Webpay no está configurado en el servidor: faltan WEBPAY_COMMERCE_CODE "
+                        "y WEBPAY_API_KEY en backend/.env."
+                    )
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
         session_id = f"{request.user.id}-{order.id}-{int(timezone.now().timestamp())}"
         buy_order = str(order.id)
         return_url = request.build_absolute_uri(reverse("webpay-return"))

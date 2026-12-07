@@ -7,38 +7,6 @@
 }
 
 /* Barra superior */
-.topbar {
-  background: var(--ink);
-  color: #c9ced8;
-  font-size: 0.8rem;
-}
-
-.topbar-inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  min-height: 32px;
-}
-
-.topbar-inner p {
-  margin: 0;
-}
-
-.topbar-link {
-  color: #fff;
-  font-weight: 500;
-}
-
-.topbar-link:hover {
-  color: #f6a46b;
-}
-
-.topbar-b2b {
-  color: #f6a46b;
-  font-weight: 500;
-}
-
 /* Fila principal */
 .header-main-inner {
   display: grid;
@@ -257,13 +225,6 @@
   scrollbar-width: none;
 }
 
-.nav-links-secondary {
-  flex: none;
-  margin-left: auto;
-  padding-left: var(--space-3);
-  border-left: 1px solid var(--border);
-}
-
 .nav-link {
   flex: none;
   white-space: nowrap;
@@ -280,12 +241,9 @@
 }
 
 @media (max-width: 900px) {
-  .topbar {
-    display: none;
-  }
 
   .header-main-inner {
-    grid-template-columns: auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--space-3);
     padding: var(--space-3) 0;
   }
@@ -303,8 +261,11 @@
   .header-action span:not(.cart-icon):not(.cart-badge) {
     display: none;
   }
+}
 
-  .nav-links-secondary {
+@media (max-width: 440px) {
+  /* En pantallas angostas basta con "Iniciar sesión": el login enlaza al registro. */
+  .header-actions [data-testid="nav-register-link"] {
     display: none;
   }
 }

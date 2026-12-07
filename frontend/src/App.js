@@ -6,6 +6,7 @@ import "react-toastify/dist/ReactToastify.css";
 import { AuthProvider, useAuth } from "./context/authContext";
 import Footer from "./components/footer";
 import Navbar from "./components/Navbar";
+import ScrollToTop from "./components/ScrollToTop";
 import CheckoutSuccess from "./components/checkoutSuccess";
 import About from "./pages/about";
 import AdminDashboard from "./pages/adminDashboard";
@@ -36,6 +37,7 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <ScrollToTop />
         <a href="#main-content" className="skip-link">Saltar al contenido principal</a>
         <Navbar />
         <ToastContainer position="top-right" autoClose={3000} pauseOnHover />

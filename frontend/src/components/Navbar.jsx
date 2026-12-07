@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronDown, LogOut, Menu, Search, ShoppingCart, User } from 'lucide-react';
 
@@ -7,17 +7,6 @@ import { getCartItems } from '../services/cartService';
 import { getCategories } from '../services/categoryService';
 import { CART_UPDATED_EVENT } from '../utils/cartEvents';
 import '../styles/navbar.css';
-
-// Accesos directos de la barra de navegación (el resto queda en el menú Categorías).
-const QUICK_CATEGORIES = [
-  'Pastillas de freno',
-  'Discos de freno',
-  'Filtros de aceite',
-  'Baterías',
-  'Bujías',
-  'Amortiguadores',
-  'Luces y faros',
-];
 
 function normalize(value = '') {
   return value
@@ -99,26 +88,9 @@ export default function Navbar() {
   };
 
   const isB2B = isLoggedIn && (role === 'distributor' || role === 'admin');
-  const quickCategories = useMemo(
-    () => QUICK_CATEGORIES
-      .map((name) => categories.find((category) => normalize(category.name) === normalize(name)))
-      .filter(Boolean),
-    [categories]
-  );
 
   return (
     <header className="site-header">
-      <div className="topbar">
-        <div className="page-shell topbar-inner">
-          <p>Tienda de demostración · pagos en el ambiente de prueba de Webpay</p>
-          {isB2B ? (
-            <p className="topbar-b2b" data-testid="nav-b2b-status">Cuenta de distribuidor · precios netos + IVA</p>
-          ) : (
-            <Link to="/register?tipo=distribuidor" className="topbar-link">¿Tienes un taller? Crea una cuenta de distribuidor</Link>
-          )}
-        </div>
-      </div>
-
       <div className="header-main">
         <div className="page-shell header-main-inner">
           <Link to="/" className="brand" aria-label="AutoParts inicio">
@@ -219,14 +191,10 @@ export default function Navbar() {
           </div>
 
           <div className="nav-links">
-            {quickCategories.map((category) => (
-              <Link key={category.id} to={`/catalog?category=${category.id}`} className="nav-link">
-                {category.name}
-              </Link>
-            ))}
-          </div>
-
-          <div className="nav-links nav-links-secondary">
+            <Link to="/catalog" className="nav-link">Catálogo</Link>
+            {!isB2B && (
+              <Link to="/register?tipo=distribuidor" className="nav-link">Distribuidores</Link>
+            )}
             <Link to="/about" className="nav-link" data-testid="nav-about-link">Nosotros</Link>
             <Link to="/contact" className="nav-link" data-testid="nav-contact-link">Contacto</Link>
             {isLoggedIn && role === 'admin' && (
