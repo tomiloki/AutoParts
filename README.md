@@ -4,6 +4,10 @@ E-commerce full-stack de repuestos automotrices con canal minorista (B2C), canal
 
 ![Inicio de AutoParts](docs/screenshots/home.jpg)
 
+| Catálogo | Detalle de producto |
+| --- | --- |
+| ![Catálogo](docs/screenshots/catalogo.jpg) | ![Detalle de producto](docs/screenshots/producto.jpg) |
+
 ## Stack
 
 - **Backend:** Django + Django REST Framework, autenticación JWT, Webpay (integración)

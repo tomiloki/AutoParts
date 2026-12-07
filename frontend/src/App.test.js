@@ -7,6 +7,7 @@ import Navbar from './components/Navbar';
 import CheckoutSuccess from './components/checkoutSuccess';
 import ProductCard from './components/productCard';
 import Cart from './pages/cart';
+import Home from './pages/home';
 import Catalog from './pages/catalog';
 import { UsersTable } from './pages/admin/AdminDashboardSections';
 import Login from './pages/login';
@@ -280,4 +281,15 @@ test('register preselects the distributor account type from the home link', () =
 
   expect(screen.getByTestId('register-role')).toHaveValue('distributor');
   expect(screen.getByTestId('register-distributor-hint')).toBeInTheDocument();
+});
+
+test('home links each category to the filtered catalog and shows featured products', async () => {
+  getCategories.mockResolvedValue([{ id: 3, name: 'Bujías' }]);
+
+  renderWithRouter(<Home />);
+
+  const categoryLink = await screen.findByRole('link', { name: 'Bujías' });
+  expect(categoryLink).toHaveAttribute('href', '/catalog?category=3');
+  expect(await screen.findByText('Filtro premium')).toBeInTheDocument();
+  expect(screen.getByTestId('home-distributor-cta')).toBeInTheDocument();
 });

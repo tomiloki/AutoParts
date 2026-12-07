@@ -1,52 +1,33 @@
-/* Login y registro: usan las variables del tema definidas en index.css. */
+/* Login y registro */
 
 .auth-page {
   display: flex;
-  align-items: center;
   justify-content: center;
-  min-height: calc(100vh - var(--header-h));
-  padding: var(--space-6) var(--space-4);
+  padding: var(--space-7) var(--space-4);
 }
 
 .auth-card {
   width: 100%;
-  max-width: 420px;
-  border: 1px solid var(--line-soft);
+  max-width: 400px;
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--surface-2);
-  box-shadow: var(--shadow-soft);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
   padding: var(--space-6);
 }
 
 .auth-card--wide {
-  max-width: 500px;
+  max-width: 460px;
 }
 
 .auth-card h1 {
   margin: 0 0 var(--space-5);
-  font-family: 'Rajdhani', sans-serif;
-  font-size: 1.9rem;
-  color: var(--text-high);
+  font-size: 1.35rem;
   text-align: center;
 }
 
 .auth-card .alert {
   margin-bottom: var(--space-4);
-  border-radius: var(--radius-sm);
-  padding: var(--space-3);
-  font-size: 0.9rem;
-}
-
-.auth-card .alert.error {
-  border: 1px solid rgba(255, 107, 107, 0.4);
-  background: rgba(255, 107, 107, 0.12);
-  color: #ffb3b3;
-}
-
-.auth-card .alert.success {
-  border: 1px solid rgba(57, 185, 130, 0.4);
-  background: rgba(57, 185, 130, 0.12);
-  color: #8ef0c1;
 }
 
 .auth-card .form-field {
@@ -60,10 +41,10 @@
 
 .auth-card .form-field label {
   display: block;
-  margin-bottom: var(--space-2);
-  color: var(--text-mid);
-  font-size: 0.9rem;
-  font-weight: 600;
+  margin-bottom: 0.35rem;
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 500;
 }
 
 .auth-card .password-wrapper {
@@ -83,25 +64,30 @@
   place-items: center;
   border: none;
   background: transparent;
-  color: var(--text-mid);
+  color: var(--text-3);
   padding: var(--space-1);
   cursor: pointer;
 }
 
 .auth-card .toggle-visibility:hover {
-  color: var(--text-high);
+  color: var(--text);
 }
 
 .auth-card .form-submit {
   width: 100%;
+  height: var(--control-h);
   margin-top: var(--space-2);
   border: none;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(145deg, var(--accent), var(--accent-strong));
-  color: #141414;
-  font-weight: 700;
-  padding: 0.8rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
   cursor: pointer;
+}
+
+.auth-card .form-submit:hover:not(:disabled) {
+  background: var(--accent-hover);
 }
 
 .auth-card .form-submit:disabled {
@@ -111,23 +97,27 @@
 
 .auth-card .alternative {
   margin: var(--space-5) 0 0;
-  color: var(--text-mid);
-  font-size: 0.9rem;
+  color: var(--text-2);
+  font-size: 0.88rem;
   text-align: center;
 }
 
 .auth-card .alternative .link {
-  color: var(--accent-strong);
+  color: var(--accent);
   font-weight: 600;
 }
 
 .auth-card .field-hint {
   margin: var(--space-2) 0 0;
-  color: var(--text-mid);
+  color: var(--text-3);
   font-size: 0.82rem;
 }
 
 @media (max-width: 480px) {
+  .auth-page {
+    padding-block: var(--space-5);
+  }
+
   .auth-card {
     padding: var(--space-5);
   }

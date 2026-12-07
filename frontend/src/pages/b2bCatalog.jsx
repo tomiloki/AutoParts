@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
 
-import LoadMore from '../components/LoadMore';
-import ProductCard from '../components/productCard';
+import CatalogResults from '../components/CatalogResults';
+import CategorySidebar from '../components/CategorySidebar';
 import { usePaginatedProducts } from '../hooks/usePaginatedProducts';
 import { getCategories } from '../services/categoryService';
+import '../styles/catalog.css';
 import '../styles/b2bCatalog.css';
 
 export default function B2BCatalog() {
@@ -27,68 +29,45 @@ export default function B2BCatalog() {
     () => ({ channel: 'b2b', category: selectedCategory, q: debouncedSearch }),
     [selectedCategory, debouncedSearch]
   );
-  const {
-    products, count, hasMore, loading, loadingMore, error, loadMore, retry,
-  } = usePaginatedProducts(filters);
+  const paginated = usePaginatedProducts(filters);
 
   return (
-    <section className="page-shell b2b-page fade-in-up">
-      <header className="b2b-hero">
-        <p className="b2b-kicker">Canal mayorista</p>
-        <h1>Catálogo B2B</h1>
-        <p>Precios mayoristas para cuentas de distribuidor aprobadas.</p>
-      </header>
+    <main className="page-shell catalog-page fade-in-up">
+      <nav className="breadcrumb" aria-label="Ruta de navegación">
+        <Link to="/">Inicio</Link>
+        <span aria-hidden="true">/</span>
+        <span>Canal B2B</span>
+      </nav>
 
-      <div className="b2b-filters">
-        <label className="b2b-search" htmlFor="b2b-search">
-          <Search size={16} aria-hidden="true" />
-          <input
-            id="b2b-search"
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar por SKU, nombre o marca"
-          />
-        </label>
-
-        <select value={selectedCategory} onChange={(event) => setSelectedCategory(event.target.value)}>
-          <option value="">Todas las categorías</option>
-          {categories.map((category) => (
-            <option key={category.id} value={category.id}>{category.name}</option>
-          ))}
-        </select>
+      <div className="b2b-notice">
+        <strong>Canal mayorista.</strong> Los precios son netos con descuento de distribuidor; el IVA se suma al pagar.
       </div>
 
-      {loading ? (
-        <div className="b2b-grid" aria-hidden="true">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <div key={index} className="b2b-card skeleton" style={{ minHeight: '290px' }} />
-          ))}
-        </div>
-      ) : error ? (
-        <div className="state-panel error" role="status">
-          <p>{error}</p>
-          <button type="button" className="btn-secondary" onClick={retry}>Reintentar</button>
-        </div>
-      ) : products.length === 0 ? (
-        <p className="state-panel">No hay resultados para este filtro.</p>
-      ) : (
-        <>
-          <div className="b2b-grid">
-            {products.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-          <LoadMore
-            shown={products.length}
-            total={count}
-            hasMore={hasMore}
-            loading={loadingMore}
-            onLoadMore={loadMore}
-          />
-        </>
-      )}
-    </section>
+      <div className="catalog-layout">
+        <CategorySidebar categories={categories} selected={selectedCategory} onSelect={setSelectedCategory} />
+
+        <section className="catalog-main" aria-labelledby="b2b-title">
+          <header className="catalog-header">
+            <h1 id="b2b-title">Catálogo B2B</h1>
+            <p className="catalog-count" aria-live="polite">
+              {paginated.loading ? 'Cargando…' : `${paginated.count} ${paginated.count === 1 ? 'producto' : 'productos'}`}
+            </p>
+          </header>
+
+          <label className="b2b-search" htmlFor="b2b-search">
+            <Search size={16} aria-hidden="true" />
+            <input
+              id="b2b-search"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Buscar por SKU, nombre o marca"
+            />
+          </label>
+
+          <CatalogResults {...paginated} emptyText="No hay resultados para este filtro." />
+        </section>
+      </div>
+    </main>
   );
 }
-

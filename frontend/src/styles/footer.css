@@ -1,43 +1,44 @@
 .footer {
-  margin-top: 3.2rem;
-  border-top: 1px solid rgba(152, 171, 196, 0.17);
-  background: linear-gradient(180deg, rgba(10, 14, 21, 0.92), rgba(7, 10, 15, 0.98));
+  margin-top: var(--space-7);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .footer-top {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.35rem;
-  padding: 2rem 0;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: var(--space-6);
+  padding: var(--space-6) 0;
 }
 
 .footer-column h4 {
   margin: 0;
-  font-family: 'Rajdhani', sans-serif;
-  font-size: 1.02rem;
-  letter-spacing: 0.08em;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--accent-soft);
+  color: var(--text);
 }
 
 .footer-column p,
 .footer-column li,
 .footer-column a {
-  color: var(--text-mid);
-  font-size: 0.92rem;
+  color: var(--text-2);
+  font-size: 0.9rem;
 }
 
 .footer-note {
-  margin: 0.75rem 0 0;
+  margin: 0.7rem 0 0;
+  max-width: 44ch;
   line-height: 1.55;
 }
 
 .footer-column a:hover {
-  color: var(--text-high);
+  color: var(--accent);
 }
 
 .footer-list {
-  margin: 0.75rem 0 0;
+  margin: 0.7rem 0 0;
   padding: 0;
   list-style: none;
   display: grid;
@@ -45,20 +46,22 @@
 }
 
 .footer-bottom {
-  border-top: 1px solid rgba(173, 193, 220, 0.12);
-  padding: 0.85rem 1rem 1.1rem;
+  border-top: 1px solid var(--border);
+  padding: 0.9rem 1rem;
   text-align: center;
+  background: var(--surface-muted);
 }
 
 .footer-bottom p {
   margin: 0;
-  color: var(--text-low);
-  font-size: 0.84rem;
+  color: var(--text-3);
+  font-size: 0.82rem;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 760px) {
   .footer-top {
     grid-template-columns: 1fr;
-    padding-block: 1.5rem;
+    gap: var(--space-5);
+    padding-block: var(--space-5);
   }
 }

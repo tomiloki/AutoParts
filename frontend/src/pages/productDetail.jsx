@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { CreditCard, PackageCheck } from 'lucide-react';
 import { toast } from 'react-toastify';
 
 import { addToCart } from '../services/cartService';
@@ -84,14 +84,20 @@ export default function ProductDetail() {
     );
   }
 
-  if (error) return <p className="state-panel error">{error}</p>;
+  if (error) return <p className="page-shell state-panel error">{error}</p>;
   if (!product) return null;
+
+  const price = Math.round(Number(product.effective_price ?? product.price)).toLocaleString('es-CL');
 
   return (
     <main className="page-shell product-detail-page fade-in-up">
-      <button type="button" className="btn-ghost detail-back" onClick={() => navigate(-1)}>
-        <ArrowLeft size={16} aria-hidden="true" /> Volver
-      </button>
+      <nav className="breadcrumb" aria-label="Ruta de navegación">
+        <Link to="/">Inicio</Link>
+        <span aria-hidden="true">/</span>
+        <Link to="/catalog">Catálogo</Link>
+        <span aria-hidden="true">/</span>
+        <Link to={`/catalog?category=${product.category.id}`}>{product.category.name}</Link>
+      </nav>
 
       <article className="product-detail-layout">
         <div className="product-media-wrap">
@@ -102,7 +108,7 @@ export default function ProductDetail() {
             category={product.category?.name}
             loading="eager"
             width="900"
-            height="720"
+            height="675"
           />
           {!product.image && <p className="media-note">Imagen referencial de la categoría</p>}
         </div>
@@ -110,52 +116,68 @@ export default function ProductDetail() {
         <section className="product-info">
           <p className="meta-line">{product.category.name}</p>
           <h1 className="title">{product.name}</h1>
-          <p className="sku">SKU: {product.sku}</p>
-          <p className="price">
-            ${Math.round(Number(product.effective_price ?? product.price)).toLocaleString('es-CL')} CLP
-            <span className="price-tag">
-              {product.is_b2b_price ? ' · neto mayorista, más IVA' : ' · IVA incluido'}
-            </span>
-          </p>
-          <p className={`stock ${outOfStock ? 'out' : 'in'}`}>
-            {outOfStock ? 'Estado: agotado' : `Stock disponible: ${product.quantity}`}
-          </p>
+          <dl className="product-specs">
+            {product.brand && (
+              <div>
+                <dt>Marca</dt>
+                <dd>{product.brand}</dd>
+              </div>
+            )}
+            <div>
+              <dt>SKU</dt>
+              <dd>{product.sku}</dd>
+            </div>
+          </dl>
+
+          <div className="buy-box">
+            <p className="price">${price}</p>
+            <p className="price-tag">
+              {product.is_b2b_price ? 'Precio mayorista neto, más IVA' : 'IVA incluido'}
+            </p>
+            <p className={`stock ${outOfStock ? 'out' : 'in'}`}>
+              {outOfStock ? 'Agotado' : `${product.quantity} unidades disponibles`}
+            </p>
+
+            <div className="product-detail-actions">
+              <label htmlFor="qty" className="qty-label">Cantidad</label>
+              <input
+                id="qty"
+                type="number"
+                min="1"
+                max={product.quantity}
+                value={qty}
+                onChange={onQtyChange}
+                disabled={outOfStock}
+                data-testid="product-detail-qty"
+              />
+              <button
+                type="button"
+                className="btn-primary btn-add"
+                onClick={onAdd}
+                disabled={outOfStock}
+                data-testid="product-detail-add-to-cart"
+              >
+                {outOfStock ? 'Agotado' : 'Agregar al carrito'}
+              </button>
+            </div>
+            {addFeedback && (
+              <p className={`detail-feedback ${addFeedback.type}`} role="status" aria-live="polite">
+                {addFeedback.text}
+              </p>
+            )}
+
+            <ul className="buy-box-notes">
+              <li><PackageCheck size={16} aria-hidden="true" /> El stock se descuenta al confirmar el pago.</li>
+              <li><CreditCard size={16} aria-hidden="true" /> Pago con Webpay en ambiente de prueba, sin cobros reales.</li>
+            </ul>
+          </div>
 
           <div className="description">
             <h2>Descripción</h2>
             <p>{product.description || 'Este producto no tiene descripción.'}</p>
           </div>
-
-          <div className="product-detail-actions">
-            <label htmlFor="qty" className="qty-label">Cantidad</label>
-            <input
-              id="qty"
-              type="number"
-              min="1"
-              max={product.quantity}
-              value={qty}
-              onChange={onQtyChange}
-              disabled={outOfStock}
-              data-testid="product-detail-qty"
-            />
-            <button
-              type="button"
-              className="btn-primary btn-add"
-              onClick={onAdd}
-              disabled={outOfStock}
-              data-testid="product-detail-add-to-cart"
-            >
-              {outOfStock ? 'Agotado' : 'Agregar al carrito'}
-            </button>
-          </div>
-          {addFeedback && (
-            <p className={`detail-feedback ${addFeedback.type}`} role="status" aria-live="polite">
-              {addFeedback.text}
-            </p>
-          )}
         </section>
       </article>
     </main>
   );
 }
-

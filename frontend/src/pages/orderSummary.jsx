@@ -86,7 +86,7 @@ export default function OrderSummary() {
             <h1>Resumen de compra</h1>
             <p className="order-date">Emitida el {formattedDate}</p>
           </div>
-          <p className={`order-status status-${order.status}`}>{labelFor(ORDER_STATUS_LABELS, order.status)}</p>
+          <p className={`status order-status status-${order.status}`}>{labelFor(ORDER_STATUS_LABELS, order.status)}</p>
         </header>
 
         <ul className="order-items-list" data-testid="order-items-list">
