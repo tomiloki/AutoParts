@@ -161,22 +161,22 @@
   color: var(--text-mid);
 }
 
-.form-distributor {
+.distributor-steps {
   display: grid;
-  gap: 0.48rem;
+  align-content: center;
+  gap: 1rem;
 }
 
-.form-distributor label {
-  font-size: 0.83rem;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--text-low);
+.distributor-steps ol {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.55rem;
+  color: var(--text-mid);
 }
 
-.form-feedback {
-  margin: 0.2rem 0 0;
-  color: var(--success);
-  font-size: 0.9rem;
+.distributor-steps .btn-primary {
+  justify-self: start;
 }
 
 @media (max-width: 1020px) {

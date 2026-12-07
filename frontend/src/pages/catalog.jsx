@@ -2,9 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
+import LoadMore from '../components/LoadMore';
 import ProductCard from '../components/productCard';
+import { usePaginatedProducts } from '../hooks/usePaginatedProducts';
 import { getCategories } from '../services/categoryService';
-import { getProducts } from '../services/productService';
 import '../styles/catalog.css';
 
 function buildSearchParams({ q, category }) {
@@ -15,12 +16,7 @@ function buildSearchParams({ q, category }) {
 }
 
 export default function Catalog() {
-  const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [requestSeed, setRequestSeed] = useState(0);
-
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -32,28 +28,10 @@ export default function Catalog() {
     setSearchTerm(query);
   }, [query]);
 
-  useEffect(() => {
-    let mounted = true;
-    setLoading(true);
-    setError('');
-
-    getProducts({ q: query, category: categoryId })
-      .then((data) => {
-        if (!mounted) return;
-        setProducts(data.results ?? data);
-      })
-      .catch(() => {
-        if (!mounted) return;
-        setError('No fue posible cargar los productos para este filtro.');
-      })
-      .finally(() => {
-        if (mounted) setLoading(false);
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, [query, categoryId, requestSeed]);
+  const filters = useMemo(() => ({ q: query, category: categoryId }), [query, categoryId]);
+  const {
+    products, count, hasMore, loading, loadingMore, error, loadMore, retry,
+  } = usePaginatedProducts(filters);
 
   useEffect(() => {
     getCategories().then(setCategories).catch(() => setCategories([]));
@@ -61,8 +39,8 @@ export default function Catalog() {
 
   const productCountLabel = useMemo(() => {
     if (loading) return 'Cargando resultados';
-    return `${products.length} resultados visibles`;
-  }, [loading, products.length]);
+    return `${count} ${count === 1 ? 'resultado' : 'resultados'}`;
+  }, [loading, count]);
 
   const handleSearchSubmit = (event) => {
     event.preventDefault();
@@ -138,7 +116,7 @@ export default function Catalog() {
       {!loading && error && (
         <div className="state-panel error" role="status">
           <p>{error}</p>
-          <button type="button" className="btn-secondary" onClick={() => setRequestSeed((value) => value + 1)}>
+          <button type="button" className="btn-secondary" onClick={retry}>
             Reintentar
           </button>
         </div>
@@ -149,11 +127,20 @@ export default function Catalog() {
       )}
 
       {!loading && !error && products.length > 0 && (
-        <div className="product-grid" data-testid="catalog-grid">
-          {products.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
+        <>
+          <div className="product-grid" data-testid="catalog-grid">
+            {products.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+          <LoadMore
+            shown={products.length}
+            total={count}
+            hasMore={hasMore}
+            loading={loadingMore}
+            onLoadMore={loadMore}
+          />
+        </>
       )}
     </section>
   );

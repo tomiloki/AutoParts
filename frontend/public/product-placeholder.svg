@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360" role="img" aria-label="Producto sin imagen">
+  <rect width="480" height="360" fill="#121925"/>
+  <g fill="none" stroke="#2e3e55" stroke-width="10" stroke-linejoin="round">
+    <circle cx="240" cy="168" r="58"/>
+    <circle cx="240" cy="168" r="20"/>
+    <path d="M240 92v18M240 226v18M164 168h18M298 168h18M186 114l13 13M281 209l13 13M186 222l13-13M281 127l13-13"/>
+  </g>
+  <text x="240" y="290" text-anchor="middle" font-family="Manrope, Arial, sans-serif" font-size="22" fill="#8897ae">Sin imagen</text>
+</svg>

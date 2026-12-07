@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { initWebpay } from '../services/paymentService';
 import { getOrderById } from '../services/orderService';
 import '../styles/orderSummary.css';
+import ProductImage from '../components/ProductImage';
 
 const PAYABLE_STATUSES = ['pendiente', 'pago_en_proceso'];
 
@@ -97,8 +98,8 @@ export default function OrderSummary() {
             const itemSubtotal = item.quantity * item.price;
             return (
               <li key={`${item.product.id}-${index}`} className="order-item">
-                <img
-                  src={item.product.image || '/logo192.png'}
+                <ProductImage
+                  src={item.product.image}
                   alt={item.product.name}
                   className="thumb-small"
                   loading="lazy"

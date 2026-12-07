@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 
 import { addToCart } from '../services/cartService';
 import '../styles/productCard.css';
+import ProductImage from './ProductImage';
 
 export default function ProductCard({ product }) {
   const navigate = useNavigate();
@@ -66,7 +67,7 @@ export default function ProductCard({ product }) {
       {outOfStock && <div className="overlay" aria-hidden="true">Agotado</div>}
 
       <div className="image-container">
-        <img src={product.image || '/logo192.png'} alt={product.name} loading="lazy" width="480" height="360" />
+        <ProductImage src={product.image} alt={product.name} loading="lazy" width="480" height="360" />
       </div>
 
       <h3 className="product-name">{product.name}</h3>
