@@ -18,7 +18,7 @@ from rest_framework.views import APIView
 
 from .models import CartItem, Order, Payment, Product
 from .serializers import OrderSerializer
-from .services import compute_order_subtotal, compute_total_with_tax, expire_stale_orders
+from .services import compute_order_amounts, expire_stale_orders
 
 logger = logging.getLogger(__name__)
 
@@ -75,8 +75,7 @@ class WebpayInitView(APIView):
         if not items:
             return Response({"error": "El pedido no tiene productos."}, status=status.HTTP_400_BAD_REQUEST)
 
-        subtotal = compute_order_subtotal(items)
-        amount = int(compute_total_with_tax(subtotal))
+        amount = int(compute_order_amounts(order)["total"])
 
         payment = Payment.objects.filter(order=order).first()
         if payment and payment.status == Payment.STATUS_PAID:
@@ -124,7 +123,7 @@ class WebpayInitView(APIView):
         except RequestException:
             logger.exception("Error al iniciar transaccion Webpay para order_id=%s", order.id)
             return Response(
-                {"error": "No fue posible iniciar la transaccion en Webpay."},
+                {"error": "No fue posible iniciar la transacción en Webpay."},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 
@@ -298,7 +297,7 @@ class WebpayCommitView(APIView):
         if payment.status in {Payment.STATUS_REFUNDED, Payment.STATUS_REFUND_PENDING}:
             return Response(
                 {
-                    "error": "El pedido fue rechazado y el pago se devolvio.",
+                    "error": "El pedido fue rechazado y el pago se devolvió.",
                     "payment": self._payment_summary(payment, already_committed=True),
                     "refund": self._refund_summary(payment, int(payment.amount)),
                     "already_committed": True,
@@ -319,12 +318,12 @@ class WebpayCommitView(APIView):
         except RequestException:
             logger.exception("Error al confirmar transaccion Webpay token=%s", token)
             return Response(
-                {"error": "Error al confirmar transaccion en Webpay."},
+                {"error": "Error al confirmar la transacción en Webpay."},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 
         expected_buy_order = str(order.id)
-        expected_amount = int(compute_total_with_tax(compute_order_subtotal(order.items.all())))
+        expected_amount = int(compute_order_amounts(order)["total"])
 
         commit_buy_order = str(commit.get("buy_order", ""))
         commit_amount = int(commit.get("amount", 0))
@@ -339,7 +338,7 @@ class WebpayCommitView(APIView):
                 order,
                 token=token,
                 charged_amount=charged_amount,
-                error="El pedido expiro antes de confirmar el pago.",
+                error="El pedido expiró antes de confirmar el pago.",
                 detail=[],
                 event="webpay_commit_expired_order",
                 order_status=Order.STATUS_CANCELLED,

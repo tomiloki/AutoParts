@@ -10,19 +10,19 @@ export default function Nosotros() {
     <main className="about-page fade-in-up">
       <section className="about-hero">
         <div className="page-shell about-hero-inner">
-          <p className="about-kicker">AutoParts</p>
-          <h1>Ingenieria automotriz para compras confiables.</h1>
+          <p className="about-kicker">Sobre el proyecto</p>
+          <h1>Una tienda de repuestos con venta minorista y mayorista.</h1>
           <p className="about-lead">
-            Conectamos clientes finales y distribuidores con un inventario real,
-            procesos claros y tiempos de respuesta rapidos para mantener cada
-            vehiculo en movimiento.
+            AutoParts es una tienda ficticia que muestra un e-commerce completo:
+            catálogo, carrito, pago con Webpay, canal para distribuidores y
+            backoffice de administración.
           </p>
           <div className="about-hero-actions">
-            <button type="button" className="btn-primary" onClick={() => navigate('/contact')}>
-              Hablar con nosotros
+            <button type="button" className="btn-primary" onClick={() => navigate('/catalog')}>
+              Ver catálogo
             </button>
-            <button type="button" className="btn-secondary" onClick={() => navigate('/catalog')}>
-              Ver catalogo
+            <button type="button" className="btn-secondary" onClick={() => navigate('/contact')}>
+              Cómo probarla
             </button>
           </div>
         </div>
@@ -30,69 +30,74 @@ export default function Nosotros() {
 
       <section className="page-shell about-overview">
         <article className="about-copy">
-          <h2>Quienes somos</h2>
+          <h2>Qué incluye</h2>
           <p>
-            Somos un equipo enfocado en repuestos y accesorios para el mercado
-            automotriz chileno. Priorizamos stock util, trazabilidad de pedidos
-            y una experiencia de compra que no haga perder tiempo.
+            Clientes y distribuidores compran en el mismo catálogo, pero cada
+            uno ve su precio: el descuento mayorista lo calcula el backend al
+            crear la orden, y solo para cuentas de distribuidor aprobadas.
           </p>
           <p>
-            Nuestro compromiso es simple: informacion precisa del producto,
-            soporte oportuno y una operacion digital robusta para B2C y B2B.
+            El stock se descuenta cuando Webpay confirma el pago. Si un producto
+            se agota mientras el cliente paga, el sistema reembolsa el cobro.
           </p>
         </article>
 
-        <aside className="about-facts" aria-label="Indicadores de AutoParts">
-          <div>
-            <p className="fact-value">+10</p>
-            <p className="fact-label">anos de experiencia</p>
-          </div>
+        <aside className="about-facts" aria-label="Datos del proyecto">
           <div>
             <p className="fact-value">B2C + B2B</p>
-            <p className="fact-label">canales operativos</p>
+            <p className="fact-label">dos canales de venta</p>
           </div>
           <div>
-            <p className="fact-value">24/7</p>
-            <p className="fact-label">plataforma disponible</p>
+            <p className="fact-value">3 roles</p>
+            <p className="fact-label">cliente, distribuidor y administrador</p>
+          </div>
+          <div>
+            <p className="fact-value">Webpay</p>
+            <p className="fact-label">ambiente de integración</p>
           </div>
         </aside>
       </section>
 
       <section className="page-shell about-pillars">
         <article className="pillar">
-          <h3>Mision</h3>
+          <h3>Tienda</h3>
           <p>
-            Entregar repuestos confiables con un flujo de compra transparente,
-            rapido y con control de stock en tiempo real.
+            Catálogo con búsqueda y categorías, carrito y seguimiento de cada
+            orden desde el perfil.
           </p>
         </article>
         <article className="pillar">
-          <h3>Vision</h3>
+          <h3>Canal B2B</h3>
           <p>
-            Ser referencia en comercio automotriz digital en Chile, combinando
-            excelencia operativa con una experiencia premium.
+            Los distribuidores se registran, un administrador aprueba la cuenta
+            y desde ahí compran con precio mayorista.
           </p>
         </article>
         <article className="pillar">
-          <h3>Valores</h3>
+          <h3>Backoffice</h3>
           <ul>
-            <li>Calidad tecnica</li>
-            <li>Transparencia comercial</li>
-            <li>Innovacion continua</li>
-            <li>Servicio al cliente</li>
+            <li>Productos y categorías</li>
+            <li>Órdenes y pagos</li>
+            <li>Usuarios y aprobaciones</li>
+            <li>Métricas de ventas</li>
           </ul>
         </article>
       </section>
 
       <section className="page-shell about-cta">
-        <h2>Necesitas apoyo para una compra especifica?</h2>
+        <h2>¿Quieres ver el código?</h2>
         <p>
-          Nuestro equipo te orienta en compatibilidad, precios y tiempos para
-          que compres con seguridad.
+          El repositorio incluye el backend en Django, el frontend en React y
+          las instrucciones para levantarlo con Docker.
         </p>
-        <button type="button" className="btn-primary" onClick={() => navigate('/contact')}>
-          Ir a contacto
-        </button>
+        <a
+          className="btn-primary"
+          href="https://github.com/tomiloki/Integracion"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Ver repositorio
+        </a>
       </section>
     </main>
   );

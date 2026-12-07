@@ -14,7 +14,7 @@ export const register = async ({ username, email, password, role }) => {
 export const login = async ({ username, password }) => {
   const { data } = await api.post("/token/", { username, password });
   if (!data.access || !data.refresh) {
-    throw new Error("Respuesta de autenticacion invalida");
+    throw new Error("Respuesta de autenticación inválida");
   }
 
   localStorage.setItem(ACCESS_KEY, data.access);

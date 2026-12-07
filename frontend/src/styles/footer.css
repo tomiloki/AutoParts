@@ -27,37 +27,16 @@
   font-size: 0.92rem;
 }
 
-.phone {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.42rem;
-  margin-top: 0.9rem;
+.footer-note {
+  margin: 0.75rem 0 0;
+  line-height: 1.55;
 }
 
-.social-icons {
-  margin-top: 0.85rem;
-  display: flex;
-  gap: 0.45rem;
-}
-
-.social-icons a {
-  width: 1.95rem;
-  height: 1.95rem;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  border: 1px solid var(--line-soft);
-  background: rgba(16, 24, 35, 0.9);
-}
-
-.social-icons a:hover,
 .footer-column a:hover {
   color: var(--text-high);
-  border-color: rgba(242, 162, 79, 0.66);
 }
 
-.brand-list,
-.legal-list {
+.footer-list {
   margin: 0.75rem 0 0;
   padding: 0;
   list-style: none;

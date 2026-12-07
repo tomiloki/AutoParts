@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/authContext';
 import { getUserOrders, getUserProfile } from '../services/userService';
 import '../styles/profile.css';
+import { ORDER_STATUS_LABELS, ROLE_LABELS, labelFor } from '../constants/labels';
 import ProductImage from '../components/ProductImage';
 
 export default function Profile() {
@@ -62,17 +63,17 @@ export default function Profile() {
         <div className="profile-details">
           <h1 data-testid="profile-username">{user.username}</h1>
           <p>{user.email}</p>
-          <p>Rol: <strong>{user.role}</strong></p>
+          <p>Tipo de cuenta: <strong>{labelFor(ROLE_LABELS, user.role)}</strong></p>
           {user.distributor_requested && (
             <p className="profile-notice" data-testid="profile-distributor-pending">
-              Solicitud de distribuidor pendiente de aprobacion.
+              Solicitud de distribuidor pendiente de aprobación.
             </p>
           )}
         </div>
 
         <div className="profile-actions">
           <button className="btn-secondary" type="button" onClick={logout} data-testid="profile-logout-btn">
-            Cerrar sesion
+            Cerrar sesión
           </button>
         </div>
       </section>
@@ -86,14 +87,14 @@ export default function Profile() {
         <h2>Historial de pedidos</h2>
 
         {orders.length === 0 ? (
-          <p className="state-panel">Aun no tienes pedidos. Explora el catalogo para comenzar.</p>
+          <p className="state-panel">Aún no tienes pedidos. Revisa el catálogo para comenzar.</p>
         ) : (
           <div className="orders-container" data-testid="profile-orders-list">
             {orders.map((order) => (
               <article key={order.id} className="order-card" data-testid={`profile-order-${order.id}`}>
                 <header>
                   <h3>Pedido #{order.id}</h3>
-                  <p className={`status status-${order.status}`}>{order.status}</p>
+                  <p className={`status status-${order.status}`}>{labelFor(ORDER_STATUS_LABELS, order.status)}</p>
                 </header>
 
                 <ul>
@@ -109,7 +110,7 @@ export default function Profile() {
 
                 <footer>
                   <p className="order-total">
-                    Total: <strong>${order.total.toLocaleString('es-CL')} CLP</strong>
+                    Total con IVA: <strong>${Math.round(order.total_with_tax).toLocaleString('es-CL')} CLP</strong>
                   </p>
                   <Link to={`/order/${order.id}`} className="btn-secondary">Ver detalle</Link>
                 </footer>

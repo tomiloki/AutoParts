@@ -55,7 +55,7 @@ export function usePaginatedProducts(filters) {
       setHasMore(Boolean(data.next));
       setPage(nextPage);
     } catch {
-      setError('No fue posible cargar mas productos.');
+      setError('No fue posible cargar más productos.');
     } finally {
       setLoadingMore(false);
     }

@@ -53,7 +53,7 @@ export default function ProductDetail() {
     if (value < 1) value = 1;
     if (value > product.quantity) {
       value = product.quantity;
-      toast.warn(`Stock maximo disponible: ${product.quantity}`, {
+      toast.warn(`Stock máximo disponible: ${product.quantity}`, {
         toastId: `detail-stock-max-${product.id}`,
       });
     }
@@ -111,15 +111,17 @@ export default function ProductDetail() {
           <p className="sku">SKU: {product.sku}</p>
           <p className="price">
             ${Math.round(Number(product.effective_price ?? product.price)).toLocaleString('es-CL')} CLP
-            {product.is_b2b_price && <span className="price-tag"> · precio mayorista</span>}
+            <span className="price-tag">
+              {product.is_b2b_price ? ' · neto mayorista, más IVA' : ' · IVA incluido'}
+            </span>
           </p>
           <p className={`stock ${outOfStock ? 'out' : 'in'}`}>
             {outOfStock ? 'Estado: agotado' : `Stock disponible: ${product.quantity}`}
           </p>
 
           <div className="description">
-            <h2>Descripcion tecnica</h2>
-            <p>{product.description || 'Producto sin descripcion extendida.'}</p>
+            <h2>Descripción</h2>
+            <p>{product.description || 'Este producto no tiene descripción.'}</p>
           </div>
 
           <div className="product-detail-actions">

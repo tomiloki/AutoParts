@@ -1,32 +1,26 @@
 import React from 'react';
-import { Clock, Mail, MapPin, Phone } from 'lucide-react';
+import { Clock, Mail, MapPin } from 'lucide-react';
 
 import '../styles/contact.css';
 
 const CONTACT_BLOCKS = [
   {
-    icon: Phone,
-    title: 'Telefono',
-    detail: '+56 9 1234 5678',
-    helper: 'Soporte comercial y postventa',
-  },
-  {
     icon: Mail,
-    title: 'Email',
-    detail: 'soporte@autoparts.cl',
-    helper: 'Respuesta en horario habil',
+    title: 'Correo',
+    detail: 'contacto@autoparts.example',
+    helper: 'Dirección de ejemplo: no recibe mensajes.',
   },
   {
     icon: MapPin,
-    title: 'Direccion',
-    detail: 'Av. Automotriz 1234, Santiago, Chile',
-    helper: 'Atencion presencial con agenda',
+    title: 'Ubicación',
+    detail: 'Santiago, Chile',
+    helper: 'Venta en línea, sin local físico.',
   },
   {
     icon: Clock,
-    title: 'Horario',
-    detail: 'Lun-Vie: 9:00-18:00 | Sab: 10:00-14:00',
-    helper: 'Domingos y festivos cerrado',
+    title: 'Horario de atención',
+    detail: 'Lunes a viernes, 9:00 a 18:00',
+    helper: 'Horario referencial de la tienda ficticia.',
   },
 ];
 
@@ -35,26 +29,26 @@ export default function Contact() {
     <main className="contact-page fade-in-up">
       <section className="contact-hero">
         <div className="page-shell contact-hero-inner">
-          <p className="contact-kicker">Contacto</p>
-          <h1>Hablemos de tu proximo pedido</h1>
+          <p className="contact-kicker">Proyecto de portafolio</p>
+          <h1>Contacto</h1>
           <p>
-            Si necesitas compatibilidad, cotizacion mayorista o seguimiento de
-            una orden, nuestro equipo esta listo para ayudarte.
+            AutoParts es una tienda ficticia creada como proyecto de portafolio.
+            Los datos de esta página son de ejemplo.
           </p>
         </div>
       </section>
 
       <section className="page-shell contact-layout">
         <article className="contact-panel">
-          <h2>Canales disponibles</h2>
+          <h2>Cómo probar la tienda</h2>
           <p>
-            Te recomendamos escribir por email para cotizaciones complejas y
-            usar telefono para dudas urgentes de stock o despacho.
+            Puedes recorrer el flujo completo con las cuentas de demostración
+            descritas en el repositorio:
           </p>
           <ul>
-            <li>Atencion para clientes B2C y distribuidores B2B.</li>
-            <li>Confirmacion de disponibilidad en tiempo real.</li>
-            <li>Apoyo tecnico para seleccion de repuestos.</li>
+            <li>Compra como cliente y paga con las tarjetas de prueba de Webpay.</li>
+            <li>Solicita una cuenta de distribuidor para ver el canal B2B.</li>
+            <li>Ingresa como administrador para revisar órdenes, pagos y stock.</li>
           </ul>
         </article>
 

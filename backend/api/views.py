@@ -56,7 +56,7 @@ def build_products_queryset(request):
     channel = request.query_params.get("channel", "b2c").lower()
     if channel == "b2b":
         if not has_b2b_pricing(request.user):
-            raise PermissionDenied("El canal B2B requiere autenticacion con rol distribuidor o admin.")
+            raise PermissionDenied("El canal B2B requiere autenticación con rol distribuidor o admin.")
 
     return queryset
 
@@ -179,7 +179,7 @@ class CreateOrderView(APIView):
         )
 
         if not cart_items:
-            return Response({"error": "El carrito esta vacio."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"error": "El carrito está vacío."}, status=status.HTTP_400_BAD_REQUEST)
 
         for item in cart_items:
             if item.quantity > item.product.quantity:
@@ -187,7 +187,11 @@ class CreateOrderView(APIView):
                     f"Stock insuficiente para {item.product.name}. Quedan {item.product.quantity}."
                 )
 
-        order = Order.objects.create(user=user, status=Order.STATUS_PENDING)
+        order = Order.objects.create(
+            user=user,
+            status=Order.STATUS_PENDING,
+            prices_include_tax=not has_b2b_pricing(user),
+        )
         logger.info(
             "Order creation started",
             extra={
@@ -269,7 +273,7 @@ class AdminCategoryViewSet(viewsets.ModelViewSet):
         category = self.get_object()
         if category.products.exists():
             return Response(
-                {"detail": "No se puede eliminar una categoria con productos asociados."},
+                {"detail": "No se puede eliminar una categoría con productos asociados."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return super().destroy(request, *args, **kwargs)
@@ -280,6 +284,9 @@ class AdminProductViewSet(viewsets.ModelViewSet):
     serializer_class = ProductAdminSerializer
     permission_classes = [IsAuthenticated, IsAdminRole]
 
+    def perform_create(self, serializer):
+        serializer.save(author=self.request.user.username)
+
     def destroy(self, request, *args, **kwargs):
         product = self.get_object()
         if OrderItem.objects.filter(product=product).exists():
@@ -287,7 +294,7 @@ class AdminProductViewSet(viewsets.ModelViewSet):
                 {
                     "detail": (
                         "No se puede eliminar un producto con pedidos asociados. "
-                        "Para retirarlo del catalogo, deja su stock en 0."
+                        "Para retirarlo del catálogo, deja su stock en 0."
                     )
                 },
                 status=status.HTTP_400_BAD_REQUEST,
@@ -311,7 +318,7 @@ class AdminOrderViewSet(viewsets.ModelViewSet):
         valid_statuses = {choice[0] for choice in Order.STATUS_CHOICES}
         if new_status not in valid_statuses:
             return Response(
-                {"detail": "Estado de pedido invalido."},
+                {"detail": "Estado de pedido inválido."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -338,7 +345,7 @@ class AdminPaymentViewSet(viewsets.ModelViewSet):
 
         if new_status not in valid_statuses:
             return Response(
-                {"detail": "Estado de pago invalido."},
+                {"detail": "Estado de pago inválido."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -398,14 +405,14 @@ class AdminUserViewSet(viewsets.ModelViewSet):
         if isinstance(value, (int, float)):
             return bool(value)
 
-        raise ValidationError({field: f"Valor invalido para {field}."})
+        raise ValidationError({field: f"Valor inválido para {field}."})
 
     def partial_update(self, request, *args, **kwargs):
         user = self.get_object()
         if "role" in request.data:
             role = request.data["role"]
             if role not in {"customer", "distributor", "admin"}:
-                return Response({"detail": "Rol invalido."}, status=status.HTTP_400_BAD_REQUEST)
+                return Response({"detail": "Rol inválido."}, status=status.HTTP_400_BAD_REQUEST)
             if user.id == request.user.id and role != "admin":
                 return Response(
                     {"detail": "No puedes remover tu propio rol admin."},

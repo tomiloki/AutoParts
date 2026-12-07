@@ -1,10 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
 import { initWebpay } from '../services/paymentService';
 import { getOrderById } from '../services/orderService';
 import '../styles/orderSummary.css';
 import ProductImage from '../components/ProductImage';
+import { ORDER_STATUS_LABELS, labelFor } from '../constants/labels';
+import PriceSummary from '../components/PriceSummary';
+import { orderAmounts } from '../utils/pricing';
 
 const PAYABLE_STATUSES = ['pendiente', 'pago_en_proceso'];
 
@@ -22,7 +25,7 @@ export default function OrderSummary() {
         if (mounted) setOrder(data);
       })
       .catch(() => {
-        if (mounted) setError('No se encontro la orden solicitada.');
+        if (mounted) setError('No se encontró la orden solicitada.');
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -32,13 +35,6 @@ export default function OrderSummary() {
       mounted = false;
     };
   }, [id]);
-
-  const totals = useMemo(() => {
-    if (!order) return { subtotal: 0, total: 0 };
-    const subtotal = order.items.reduce((sum, item) => sum + item.quantity * item.price, 0);
-    const total = order.total_with_tax || subtotal * 1.19;
-    return { subtotal, total };
-  }, [order]);
 
   const handlePayment = async () => {
     if (!order) return;
@@ -87,10 +83,10 @@ export default function OrderSummary() {
         <header className="order-header">
           <div>
             <p className="order-label">Orden #{order.id}</p>
-            <h1>Resumen de Compra</h1>
+            <h1>Resumen de compra</h1>
             <p className="order-date">Emitida el {formattedDate}</p>
           </div>
-          <p className={`order-status status-${order.status}`}>{order.status}</p>
+          <p className={`order-status status-${order.status}`}>{labelFor(ORDER_STATUS_LABELS, order.status)}</p>
         </header>
 
         <ul className="order-items-list" data-testid="order-items-list">
@@ -118,8 +114,7 @@ export default function OrderSummary() {
         </ul>
 
         <div className="order-total" data-testid="order-total">
-          <p>Subtotal: ${totals.subtotal.toLocaleString('es-CL')} CLP</p>
-          <p className="total-line">Total (+ IVA): ${totals.total.toLocaleString('es-CL')} CLP</p>
+          <PriceSummary amounts={orderAmounts(order)} totalClassName="total-line" />
         </div>
 
         <footer className="order-actions">

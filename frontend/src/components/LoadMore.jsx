@@ -14,7 +14,7 @@ export default function LoadMore({ shown, total, hasMore, loading, onLoadMore })
           disabled={loading}
           data-testid="load-more-btn"
         >
-          {loading ? 'Cargando...' : 'Ver mas productos'}
+          {loading ? 'Cargando...' : 'Ver más productos'}
         </button>
       )}
     </div>

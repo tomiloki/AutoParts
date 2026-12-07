@@ -5,9 +5,9 @@ import { useAuth } from '../context/authContext';
 import { getOrderById } from '../services/orderService';
 import { commitWebpay } from '../services/paymentService';
 import '../styles/checkoutSuccess.css';
+import PriceSummary from './PriceSummary';
 import ProductImage from './ProductImage';
-
-const formatCLP = (value) => Math.round(Number(value) || 0).toLocaleString('es-CL');
+import { formatCLP, orderAmounts } from '../utils/pricing';
 
 function RefundNotice({ refund }) {
   if (!refund) return null;
@@ -15,14 +15,14 @@ function RefundNotice({ refund }) {
     return (
       <p data-testid="checkout-refund">
         Te devolvimos ${formatCLP(refund.amount)} CLP. Dependiendo de tu banco, el abono puede tardar
-        algunos dias habiles en verse reflejado.
+        algunos días hábiles en verse reflejado.
       </p>
     );
   }
   return (
     <p data-testid="checkout-refund">
-      No pudimos devolver automaticamente los ${formatCLP(refund.amount)} CLP cobrados. Te contactaremos
-      para gestionar la devolucion.
+      No pudimos devolver automáticamente los ${formatCLP(refund.amount)} CLP cobrados. Te contactaremos
+      para gestionar la devolución.
     </p>
   );
 }
@@ -76,7 +76,7 @@ export default function CheckoutSuccess() {
       <main className="page-shell checkout-success-page">
         <div className="checkout-success-card">
           <h1>Pago cancelado</h1>
-          <p>La transaccion fue cancelada o expiro antes de confirmarse.</p>
+          <p>La transacción fue cancelada o expiró antes de confirmarse.</p>
           {tbkToken && <p className="subtotal">Referencia Webpay: {tbkToken}</p>}
           <div className="actions">
             <Link to="/profile" className="btn-secondary">Volver a pedidos</Link>
@@ -88,7 +88,7 @@ export default function CheckoutSuccess() {
   }
 
   if (!tokenWs) {
-    return <p className="state-panel error">No se encontro token de pago.</p>;
+    return <p className="state-panel error">No se encontró el token de pago.</p>;
   }
 
   if (error) {
@@ -134,7 +134,7 @@ export default function CheckoutSuccess() {
       <main className="page-shell checkout-success-page">
         <div className="checkout-success-card" data-testid="checkout-rejected">
           <h1>Pago rechazado</h1>
-          <p>Webpay no autorizo el pago, asi que no se hizo ningun cargo. Puedes intentarlo nuevamente.</p>
+          <p>Webpay no autorizó el pago, así que no se hizo ningún cargo. Puedes intentarlo nuevamente.</p>
           <div className="actions">
             <Link to="/profile" className="btn-secondary">Ver mis pedidos</Link>
             <Link to="/cart" className="btn-primary">Volver al carrito</Link>
@@ -145,8 +145,7 @@ export default function CheckoutSuccess() {
   }
   const items = order?.items || [];
   const orderId = order?.id || payment?.order_id;
-  const subtotal = items.reduce((sum, item) => sum + item.quantity * item.price, 0);
-  const total = payment?.amount || commit?.amount || subtotal;
+  const paidAmount = payment?.amount || commit?.amount || 0;
 
   return (
     <main className="page-shell checkout-success-page fade-in-up">
@@ -177,8 +176,11 @@ export default function CheckoutSuccess() {
         )}
 
         <div className="totals">
-          <p className="subtotal">Subtotal: ${subtotal.toLocaleString('es-CL')} CLP</p>
-          <p className="total">Total: ${Number(total).toLocaleString('es-CL')} CLP</p>
+          {order?.total_with_tax !== undefined ? (
+            <PriceSummary amounts={orderAmounts(order)} lineClassName="subtotal" totalClassName="total" totalLabel="Total pagado" />
+          ) : (
+            <p className="total">Total pagado: ${formatCLP(paidAmount)} CLP</p>
+          )}
         </div>
 
         <div className="actions">
