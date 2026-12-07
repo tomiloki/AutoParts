@@ -259,22 +259,20 @@ test('product image falls back to the placeholder when the photo fails', () => {
 });
 
 test('product image uses the category photo, then the placeholder', () => {
-  const { container } = render(
-    <ProductImage src="/media/products/no-existe.jpg" alt="Filtro premium" category="Filtros de aceite" />
-  );
+  render(<ProductImage src="/media/products/no-existe.jpg" alt="Filtro premium" category="Filtros de aceite" />);
 
   const image = screen.getByAltText('Filtro premium');
   fireEvent.error(image);
   expect(image).toHaveAttribute('src', '/categorias/filtros-de-aceite.jpg');
   expect(image).toHaveAttribute('alt', '');
 
-  fireEvent.error(container.querySelector('img'));
-  expect(container.querySelector('img')).toHaveAttribute('src', '/product-placeholder.svg');
+  fireEvent.error(image);
+  expect(image).toHaveAttribute('src', '/product-placeholder.svg');
 });
 
 test('category photo matches names with tildes', () => {
   render(<ProductImage src={null} alt="Bujía" category="Bujías" />);
-  expect(document.querySelector('img')).toHaveAttribute('src', '/categorias/bujias.jpg');
+  expect(screen.getByRole('presentation')).toHaveAttribute('src', '/categorias/bujias.jpg');
 });
 
 test('register preselects the distributor account type from the home link', () => {
