@@ -43,7 +43,7 @@ export default function Cart() {
       await updateCartItem(id, qty);
     } catch (err) {
       setItems(previous);
-      toast.error(err.message || 'Error al actualizar cantidad.');
+      toast.error(err.message || 'No se pudo actualizar la cantidad.');
     }
   };
 
@@ -52,10 +52,10 @@ export default function Cart() {
     setItems(items.filter((item) => item.id !== id));
     try {
       await removeCartItem(id);
-      toast.success('Articulo eliminado.');
+      toast.success('Producto eliminado del carrito.');
     } catch (err) {
       setItems(previous);
-      toast.error(err.message || 'Error al eliminar articulo.');
+      toast.error(err.message || 'No se pudo eliminar el producto.');
     }
   };
 
@@ -92,8 +92,8 @@ export default function Cart() {
   if (items.length === 0) {
     return (
       <div className="state-panel">
-        <p>Tu carrito esta vacio por ahora.</p>
-        <Link to="/catalog" className="btn-secondary">Ir al catalogo</Link>
+        <p>Tu carrito está vacío.</p>
+        <Link to="/catalog" className="btn-secondary">Ir al catálogo</Link>
       </div>
     );
   }
@@ -103,8 +103,8 @@ export default function Cart() {
       <ToastContainer position="top-right" autoClose={2800} pauseOnHover />
 
       <header className="cart-header">
-        <h1>Carrito de Compra</h1>
-        <p>Revisa cantidades y continua al pago cuando estes listo.</p>
+        <h1>Carrito</h1>
+        <p>Revisa las cantidades y continúa al pago cuando estés listo.</p>
       </header>
 
       <div className="cart-layout">

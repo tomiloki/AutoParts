@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS, ROLE_LABELS, labelFor } from '../../constants/labels';
 import { ORDER_STATUSES, PAYMENT_STATUSES, USER_ROLES } from './useAdminDashboard';
 
 function productCategoryId(product) {
@@ -10,9 +11,9 @@ export function AdminHero({ opMessage }) {
   return (
     <>
       <section className="admin-hero">
-        <p className="admin-kicker">Backoffice operativo</p>
-        <h1>Control Central AutoParts</h1>
-        <p>Gestiona catalogo, pedidos, pagos y usuarios desde una sola vista.</p>
+        <p className="admin-kicker">Backoffice</p>
+        <h1>Administración de AutoParts</h1>
+        <p>Gestiona el catálogo, los pedidos, los pagos y los usuarios.</p>
       </section>
       {opMessage && <p className="admin-op-message">{opMessage}</p>}
     </>
@@ -21,7 +22,7 @@ export function AdminHero({ opMessage }) {
 
 export function MetricsGrid({ cards }) {
   return (
-    <section className="admin-grid metrics-grid" aria-label="Metricas principales">
+    <section className="admin-grid metrics-grid" aria-label="Métricas principales">
       {cards.map((card) => (
         <article key={card.label} className="metric-card">
           <p>{card.label}</p>
@@ -35,15 +36,15 @@ export function MetricsGrid({ cards }) {
 export function CategoryManager({ categories, categoryName, onCategoryNameChange, onCreateCategory, onDeleteCategory, products }) {
   return (
     <article className="admin-card">
-      <h2>Nueva categoria</h2>
+      <h2>Nueva categoría</h2>
       <form onSubmit={onCreateCategory} className="admin-form">
         <input
           value={categoryName}
           onChange={(event) => onCategoryNameChange(event.target.value)}
-          placeholder="Nombre de categoria"
+          placeholder="Nombre de la categoría"
           required
         />
-        <button className="btn-primary" type="submit">Crear categoria</button>
+        <button className="btn-primary" type="submit">Crear categoría</button>
       </form>
 
       <ul className="simple-list">
@@ -57,7 +58,7 @@ export function CategoryManager({ categories, categoryName, onCategoryNameChange
                 className="btn-ghost btn-mini"
                 disabled={hasProducts}
                 onClick={() => onDeleteCategory(category)}
-                title={hasProducts ? 'Tiene productos asociados' : 'Eliminar categoria'}
+                title={hasProducts ? 'Tiene productos asociados' : 'Eliminar categoría'}
               >
                 Eliminar
               </button>
@@ -76,22 +77,21 @@ export function ProductForm({ categories, editingProductId, form, onCancel, onCh
       <form onSubmit={onSubmit} className="admin-form grid-form">
         <input placeholder="SKU" value={form.sku} onChange={(event) => onChange((prev) => ({ ...prev, sku: event.target.value }))} required />
         <input placeholder="Marca" value={form.brand} onChange={(event) => onChange((prev) => ({ ...prev, brand: event.target.value }))} required />
-        <input placeholder="Codigo interno" value={form.internal_code} onChange={(event) => onChange((prev) => ({ ...prev, internal_code: event.target.value }))} required />
+        <input placeholder="Código interno" value={form.internal_code} onChange={(event) => onChange((prev) => ({ ...prev, internal_code: event.target.value }))} required />
         <input placeholder="Nombre" value={form.name} onChange={(event) => onChange((prev) => ({ ...prev, name: event.target.value }))} required />
         <select value={form.category_id} onChange={(event) => onChange((prev) => ({ ...prev, category_id: event.target.value }))} required>
-          <option value="">Categoria</option>
+          <option value="">Categoría</option>
           {categories.map((category) => (
             <option key={category.id} value={category.id}>{category.name}</option>
           ))}
         </select>
         <input type="number" min="0" placeholder="Precio" value={form.price} onChange={(event) => onChange((prev) => ({ ...prev, price: event.target.value }))} required />
         <input type="number" min="0" placeholder="Stock" value={form.quantity} onChange={(event) => onChange((prev) => ({ ...prev, quantity: event.target.value }))} required />
-        <input placeholder="Autor" value={form.author} onChange={(event) => onChange((prev) => ({ ...prev, author: event.target.value }))} required />
-        <textarea placeholder="Descripcion" value={form.description} onChange={(event) => onChange((prev) => ({ ...prev, description: event.target.value }))} />
+        <textarea placeholder="Descripción" value={form.description} onChange={(event) => onChange((prev) => ({ ...prev, description: event.target.value }))} />
         <div className="form-actions-row">
           <button className="btn-primary" type="submit">{editingProductId ? 'Guardar cambios' : 'Crear producto'}</button>
           {editingProductId && (
-            <button type="button" className="btn-secondary" onClick={onCancel}>Cancelar edicion</button>
+            <button type="button" className="btn-secondary" onClick={onCancel}>Cancelar edición</button>
           )}
         </div>
       </form>
@@ -102,7 +102,7 @@ export function ProductForm({ categories, editingProductId, form, onCancel, onCh
 export function ProductTable({ onDeleteProduct, onEditProduct, products }) {
   return (
     <section className="admin-card">
-      <h2>Catalogo actual</h2>
+      <h2>Catálogo</h2>
       <div className="table-wrap">
         <table>
           <thead>
@@ -110,7 +110,7 @@ export function ProductTable({ onDeleteProduct, onEditProduct, products }) {
               <th>ID</th>
               <th>SKU</th>
               <th>Nombre</th>
-              <th>Categoria</th>
+              <th>Categoría</th>
               <th>Precio</th>
               <th>Stock</th>
               <th>Acciones</th>
@@ -147,7 +147,7 @@ export function ProductTable({ onDeleteProduct, onEditProduct, products }) {
 export function OrdersTable({ onStatusChange, orders }) {
   return (
     <section className="admin-card">
-      <h2>Gestion de pedidos</h2>
+      <h2>Pedidos</h2>
       <div className="table-wrap">
         <table>
           <thead>
@@ -164,12 +164,12 @@ export function OrdersTable({ onStatusChange, orders }) {
               <tr key={order.id}>
                 <td>{order.id}</td>
                 <td>{order.user?.username || '-'}</td>
-                <td>{order.status}</td>
+                <td>{labelFor(ORDER_STATUS_LABELS, order.status)}</td>
                 <td>${Math.round(order.total).toLocaleString('es-CL')}</td>
                 <td>
                   <select value={order.status} onChange={(event) => onStatusChange(order.id, event.target.value)}>
                     {ORDER_STATUSES.map((status) => (
-                      <option key={status} value={status}>{status}</option>
+                      <option key={status} value={status}>{labelFor(ORDER_STATUS_LABELS, status)}</option>
                     ))}
                   </select>
                 </td>
@@ -185,7 +185,7 @@ export function OrdersTable({ onStatusChange, orders }) {
 export function PaymentsTable({ onStatusChange, payments }) {
   return (
     <section className="admin-card">
-      <h2>Gestion de pagos</h2>
+      <h2>Pagos</h2>
       <div className="table-wrap">
         <table>
           <thead>
@@ -194,7 +194,7 @@ export function PaymentsTable({ onStatusChange, payments }) {
               <th>Orden</th>
               <th>Usuario</th>
               <th>Monto</th>
-              <th>Metodo</th>
+              <th>Método</th>
               <th>Estado</th>
               <th>Actualizar</th>
             </tr>
@@ -207,11 +207,11 @@ export function PaymentsTable({ onStatusChange, payments }) {
                 <td>{payment.username || '-'}</td>
                 <td>${Math.round(payment.amount).toLocaleString('es-CL')}</td>
                 <td>{payment.method}</td>
-                <td>{payment.status}</td>
+                <td>{labelFor(PAYMENT_STATUS_LABELS, payment.status)}</td>
                 <td>
                   <select value={payment.status} onChange={(event) => onStatusChange(payment.id, event.target.value)}>
                     {PAYMENT_STATUSES.map((status) => (
-                      <option key={status} value={status}>{status}</option>
+                      <option key={status} value={status}>{labelFor(PAYMENT_STATUS_LABELS, status)}</option>
                     ))}
                   </select>
                 </td>
@@ -229,7 +229,7 @@ export function UsersTable({ onActiveChange, onRejectDistributor, onRoleChange, 
 
   return (
     <section className="admin-card">
-      <h2>Gestion de usuarios</h2>
+      <h2>Usuarios</h2>
       {pendingRequests > 0 && (
         <p className="admin-pending-note" data-testid="admin-pending-distributors">
           {pendingRequests === 1
@@ -258,7 +258,7 @@ export function UsersTable({ onActiveChange, onRejectDistributor, onRoleChange, 
                 <td>
                   <select value={user.role} onChange={(event) => onRoleChange(user.id, event.target.value)}>
                     {USER_ROLES.map((nextRole) => (
-                      <option key={nextRole} value={nextRole}>{nextRole}</option>
+                      <option key={nextRole} value={nextRole}>{labelFor(ROLE_LABELS, nextRole)}</option>
                     ))}
                   </select>
                 </td>
@@ -288,7 +288,7 @@ export function UsersTable({ onActiveChange, onRejectDistributor, onRoleChange, 
                 </td>
                 <td>
                   <select value={user.is_active ? 'true' : 'false'} onChange={(event) => onActiveChange(user.id, event.target.value === 'true')}>
-                    <option value="true">Si</option>
+                    <option value="true">Sí</option>
                     <option value="false">No</option>
                   </select>
                 </td>

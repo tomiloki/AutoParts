@@ -57,9 +57,9 @@ export default function Catalog() {
     <section className="catalog-page page-shell fade-in-up">
       <header className="catalog-hero">
         <div>
-          <p className="catalog-kicker">Inventario Tecnico</p>
-          <h1>Catalogo de Repuestos</h1>
-          <p className="catalog-copy">Filtra por categoria o SKU y completa tu compra sin friccion.</p>
+          <p className="catalog-kicker">Catálogo</p>
+          <h1>Repuestos</h1>
+          <p className="catalog-copy">Busca por nombre, marca o SKU, o filtra por categoría.</p>
         </div>
         <p className="catalog-count" aria-live="polite">{productCountLabel}</p>
       </header>
@@ -73,12 +73,12 @@ export default function Catalog() {
           placeholder="Buscar por nombre, marca o SKU"
           value={searchTerm}
           onChange={(event) => setSearchTerm(event.target.value)}
-          aria-label="Buscar productos en catalogo"
+          aria-label="Buscar productos en el catálogo"
         />
         <button type="submit" className="btn-primary">Buscar</button>
       </form>
 
-      <nav className="filter-bar" aria-label="Filtros por categoria">
+      <nav className="filter-bar" aria-label="Filtros por categoría">
         <ul className="cat-scroll" data-testid="catalog-categories">
           <li>
             <button
@@ -123,7 +123,7 @@ export default function Catalog() {
       )}
 
       {!loading && !error && products.length === 0 && (
-        <p className="state-panel">No hay productos para este filtro. Intenta con otra categoria o busqueda.</p>
+        <p className="state-panel">No hay productos para este filtro. Prueba con otra categoría o búsqueda.</p>
       )}
 
       {!loading && !error && products.length > 0 && (

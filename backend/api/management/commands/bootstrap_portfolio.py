@@ -121,22 +121,24 @@ class Command(BaseCommand):
             )
 
     def _ensure_demo_product(self):
-        category, _ = Category.objects.get_or_create(name="Demo Portfolio")
+        category, _ = Category.objects.get_or_create(name="Pastillas de freno")
         product, created = Product.objects.update_or_create(
             sku="PORT-DEMO-001",
             defaults={
                 "brand": "AutoParts",
                 "internal_code": "PORT-001",
-                "name": "Kit Demo Frenos Premium",
+                "name": "Kit de frenos delanteros (pastillas y discos)",
                 "category": category,
                 "price": Decimal("99990.00"),
                 "quantity": 25,
-                "description": "Producto semilla para smoke tests y demostraciones de portafolio.",
+                "description": "Kit de pastillas y discos de freno delanteros para autos compactos.",
                 "author": "system-bootstrap",
             },
         )
         action = "creado" if created else "actualizado"
         self.stdout.write(f"Producto demo {action}: {product.sku}")
+        # Versiones anteriores lo guardaban en una categoria propia; se elimina si quedo vacia.
+        Category.objects.filter(name="Demo Portfolio", products__isnull=True).delete()
 
     def _rebalance_catalog_stock(self, force_all: bool = False):
         products_to_restock = Product.objects.all() if force_all else Product.objects.filter(quantity__lte=0)

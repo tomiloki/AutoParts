@@ -138,6 +138,25 @@ class EcommerceApiTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_admin_product_author_is_the_admin_user(self):
+        self.authenticate("admin1")
+        response = self.client.post(
+            "/api/admin/products/",
+            {
+                "sku": "SKU-AUTHOR-001",
+                "brand": "ACME",
+                "internal_code": "IC-AUTHOR-001",
+                "name": "Producto con autor",
+                "category_id": self.category.id,
+                "price": 1000,
+                "quantity": 3,
+                "author": "otro",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Product.objects.get(sku="SKU-AUTHOR-001").author, "admin1")
+
     def test_create_order_keeps_cart_and_stock_until_payment_commit(self):
         self.authenticate("customer1")
         add_cart = self.client.post(

@@ -82,12 +82,12 @@ class ProductAdminSerializer(serializers.ModelSerializer):
             "author",
             "created_at",
         ]
-        read_only_fields = ["id", "created_at", "category"]
+        read_only_fields = ["id", "created_at", "category", "author"]
 
 
 class UserRegisterSerializer(serializers.ModelSerializer):
     PUBLIC_ROLE_CHOICES = (
-        ("customer", "Cliente Final"),
+        ("customer", "Cliente"),
         ("distributor", "Distribuidor"),
     )
 

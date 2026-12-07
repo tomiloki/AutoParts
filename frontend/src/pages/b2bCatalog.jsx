@@ -34,9 +34,9 @@ export default function B2BCatalog() {
   return (
     <section className="page-shell b2b-page fade-in-up">
       <header className="b2b-hero">
-        <p className="b2b-kicker">Canal Mayorista</p>
-        <h1>Catalogo B2B</h1>
-        <p>Precios preferenciales para distribuidores con foco en rotacion y volumen.</p>
+        <p className="b2b-kicker">Canal mayorista</p>
+        <h1>Catálogo B2B</h1>
+        <p>Precios mayoristas para cuentas de distribuidor aprobadas.</p>
       </header>
 
       <div className="b2b-filters">
@@ -52,7 +52,7 @@ export default function B2BCatalog() {
         </label>
 
         <select value={selectedCategory} onChange={(event) => setSelectedCategory(event.target.value)}>
-          <option value="">Todas las categorias</option>
+          <option value="">Todas las categorías</option>
           {categories.map((category) => (
             <option key={category.id} value={category.id}>{category.name}</option>
           ))}

@@ -124,7 +124,7 @@ class WebpayInitView(APIView):
         except RequestException:
             logger.exception("Error al iniciar transaccion Webpay para order_id=%s", order.id)
             return Response(
-                {"error": "No fue posible iniciar la transaccion en Webpay."},
+                {"error": "No fue posible iniciar la transacción en Webpay."},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 
@@ -298,7 +298,7 @@ class WebpayCommitView(APIView):
         if payment.status in {Payment.STATUS_REFUNDED, Payment.STATUS_REFUND_PENDING}:
             return Response(
                 {
-                    "error": "El pedido fue rechazado y el pago se devolvio.",
+                    "error": "El pedido fue rechazado y el pago se devolvió.",
                     "payment": self._payment_summary(payment, already_committed=True),
                     "refund": self._refund_summary(payment, int(payment.amount)),
                     "already_committed": True,
@@ -319,7 +319,7 @@ class WebpayCommitView(APIView):
         except RequestException:
             logger.exception("Error al confirmar transaccion Webpay token=%s", token)
             return Response(
-                {"error": "Error al confirmar transaccion en Webpay."},
+                {"error": "Error al confirmar la transacción en Webpay."},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 
@@ -339,7 +339,7 @@ class WebpayCommitView(APIView):
                 order,
                 token=token,
                 charged_amount=charged_amount,
-                error="El pedido expiro antes de confirmar el pago.",
+                error="El pedido expiró antes de confirmar el pago.",
                 detail=[],
                 event="webpay_commit_expired_order",
                 order_status=Order.STATUS_CANCELLED,

@@ -29,10 +29,10 @@ export default function Login() {
       if (response.success) {
         navigate('/catalog');
       } else {
-        setError(response.error || 'Usuario o contrasena incorrectos');
+        setError(response.error || 'Usuario o contraseña incorrectos.');
       }
     } catch {
-      setError('Error de conexion');
+      setError('No se pudo conectar con el servidor.');
     } finally {
       setLoading(false);
     }
@@ -64,7 +64,7 @@ export default function Login() {
           </div>
 
           <div className="form-field password-field">
-            <label htmlFor="password">Contrasena</label>
+            <label htmlFor="password">Contraseña</label>
             <div className="password-wrapper">
               <input
                 id="password"
@@ -83,7 +83,7 @@ export default function Login() {
                 className="toggle-visibility"
                 onClick={() => setShowPassword((value) => !value)}
                 disabled={loading}
-                aria-label="Mostrar u ocultar contrasena"
+                aria-label="Mostrar u ocultar contraseña"
               >
                 {showPassword ? <EyeOff /> : <Eye />}
               </button>
@@ -96,7 +96,7 @@ export default function Login() {
         </form>
 
         <p className="alternative">
-          No tienes cuenta? <Link to="/register" className="link">Registrate aqui</Link>
+          ¿No tienes cuenta? <Link to="/register" className="link">Regístrate aquí</Link>
         </p>
       </div>
     </main>

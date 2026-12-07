@@ -36,20 +36,20 @@ export default function Register() {
     if (!email.trim()) {
       newErrors.email = 'El correo es obligatorio.';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      newErrors.email = 'Ingresa un correo valido.';
+      newErrors.email = 'Ingresa un correo válido.';
     }
     if (!password) {
-      newErrors.password = 'La contrasena es obligatoria.';
+      newErrors.password = 'La contraseña es obligatoria.';
     } else if (!/^(?=.*[A-Za-z])(?=.*\d)(?=.*[@$!%*?&]).{8,}$/.test(password)) {
-      newErrors.password = 'Debe tener minimo 8 caracteres, letra, numero y simbolo.';
+      newErrors.password = 'Debe tener al menos 8 caracteres, con una letra, un número y un símbolo.';
     }
     if (!confirmPassword) {
-      newErrors.confirmPassword = 'Confirma tu contrasena.';
+      newErrors.confirmPassword = 'Confirma tu contraseña.';
     } else if (password !== confirmPassword) {
-      newErrors.confirmPassword = 'Las contrasenas no coinciden.';
+      newErrors.confirmPassword = 'Las contraseñas no coinciden.';
     }
     if (!['customer', 'distributor'].includes(role)) {
-      newErrors.role = 'Selecciona un tipo de cuenta valido.';
+      newErrors.role = 'Selecciona un tipo de cuenta válido.';
     }
 
     return newErrors;
@@ -74,15 +74,15 @@ export default function Register() {
       });
       if (result.success) {
         const message = form.role === 'distributor'
-          ? 'Cuenta creada. Tu solicitud de distribuidor quedo pendiente de aprobacion; mientras tanto puedes comprar como cliente.'
-          : 'Usuario creado exitosamente. Por favor inicia sesion.';
+          ? 'Cuenta creada. Tu solicitud de distribuidor quedó pendiente de aprobación; mientras tanto puedes comprar como cliente.'
+          : 'Cuenta creada. Ya puedes iniciar sesión.';
         navigate('/login', { state: { message } });
       } else {
         setErrors(result.errors || {});
         setGeneralError(result.error || 'Error al registrarse.');
       }
     } catch {
-      setGeneralError('Error de conexion');
+      setGeneralError('No se pudo conectar con el servidor.');
     } finally {
       setLoading(false);
     }
@@ -113,7 +113,7 @@ export default function Register() {
           </div>
 
           <div className="form-field">
-            <label htmlFor="email">Correo Electronico</label>
+            <label htmlFor="email">Correo electrónico</label>
             <input
               id="email"
               type="email"
@@ -130,7 +130,7 @@ export default function Register() {
           </div>
 
           <div className="form-field password-field">
-            <label htmlFor="password">Contrasena</label>
+            <label htmlFor="password">Contraseña</label>
             <div className="password-wrapper">
               <input
                 id="password"
@@ -140,7 +140,7 @@ export default function Register() {
                 data-testid="register-password"
                 value={form.password}
                 onChange={handleChange}
-                placeholder="Min. 8 caracteres, letra, numero y simbolo"
+                placeholder="Mín. 8 caracteres, letra, número y símbolo"
                 disabled={loading}
                 required
               />
@@ -149,7 +149,7 @@ export default function Register() {
                 className="toggle-visibility"
                 onClick={() => setShowPassword(v => !v)}
                 disabled={loading}
-                aria-label="Mostrar u ocultar contrasena"
+                aria-label="Mostrar u ocultar contraseña"
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
@@ -158,7 +158,7 @@ export default function Register() {
           </div>
 
           <div className="form-field password-field">
-            <label htmlFor="confirmPassword">Confirmar Contrasena</label>
+            <label htmlFor="confirmPassword">Confirmar contraseña</label>
             <div className="password-wrapper">
               <input
                 id="confirmPassword"
@@ -168,7 +168,7 @@ export default function Register() {
                 data-testid="register-confirm-password"
                 value={form.confirmPassword}
                 onChange={handleChange}
-                placeholder="Repite tu contrasena"
+                placeholder="Repite tu contraseña"
                 disabled={loading}
                 required
               />
@@ -177,7 +177,7 @@ export default function Register() {
                 className="toggle-visibility"
                 onClick={() => setShowConfirm(v => !v)}
                 disabled={loading}
-                aria-label="Mostrar u ocultar contrasena"
+                aria-label="Mostrar u ocultar contraseña"
               >
                 {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
@@ -196,12 +196,12 @@ export default function Register() {
               disabled={loading}
               required
             >
-              <option value="customer">Cliente Final</option>
-              <option value="distributor">Distribuidor (requiere aprobacion)</option>
+              <option value="customer">Cliente</option>
+              <option value="distributor">Distribuidor (requiere aprobación)</option>
             </select>
             {form.role === 'distributor' && (
               <p className="field-hint" data-testid="register-distributor-hint">
-                Un administrador revisara tu solicitud antes de habilitar el canal y los precios mayoristas.
+                Un administrador revisará tu solicitud antes de habilitar el canal y los precios mayoristas.
               </p>
             )}
             {errors.role && <div className="alert error">{errors.role}</div>}
@@ -215,7 +215,7 @@ export default function Register() {
         <p className="alternative">
           Ya tienes cuenta?{' '}
           <Link to="/login" className="link">
-            Inicia Sesion
+            Inicia sesión
           </Link>
         </p>
       </div>

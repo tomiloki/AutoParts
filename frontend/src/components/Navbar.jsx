@@ -102,8 +102,8 @@ export default function Navbar() {
           <span className="b2">PARTS</span>
         </Link>
 
-        <nav className="menu" aria-label="Navegacion principal">
-          <Link to={catalogPath} className="menu-link" data-testid="nav-catalog-link">Catalogo</Link>
+        <nav className="menu" aria-label="Navegación principal">
+          <Link to={catalogPath} className="menu-link" data-testid="nav-catalog-link">Catálogo</Link>
 
           <div className="menu-dropdown" ref={dropdownRef}>
             <button
@@ -113,9 +113,9 @@ export default function Navbar() {
               aria-expanded={catsOpen}
               aria-haspopup="menu"
             >
-              Categorias <ChevronDown size={14} className={catsOpen ? 'rot' : ''} aria-hidden="true" />
+              Categorías <ChevronDown size={14} className={catsOpen ? 'rot' : ''} aria-hidden="true" />
             </button>
-            <ul className={`dropdown ${catsOpen ? 'show' : ''}`} aria-label="Categorias">
+            <ul className={`dropdown ${catsOpen ? 'show' : ''}`} aria-label="Categorías">
               {categories.map((category) => (
                 <li key={category.id}>
                   <button
@@ -144,7 +144,7 @@ export default function Navbar() {
             type="search"
             name="search"
             autoComplete="off"
-            placeholder="Buscar producto, marca o categoria"
+            placeholder="Buscar producto, marca o categoría"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             data-testid="nav-search-input"
@@ -174,7 +174,7 @@ export default function Navbar() {
               <button
                 onClick={logout}
                 className="act-icon"
-                aria-label="Cerrar sesion"
+                aria-label="Cerrar sesión"
                 type="button"
                 data-testid="nav-logout-btn"
               >
@@ -183,8 +183,8 @@ export default function Navbar() {
             </>
           ) : (
             <>
-              <Link to="/login" className="act-btn" data-testid="nav-login-link">Login</Link>
-              <Link to="/register" className="act-btn reg" data-testid="nav-register-link">Registro</Link>
+              <Link to="/login" className="act-btn" data-testid="nav-login-link">Iniciar sesión</Link>
+              <Link to="/register" className="act-btn reg" data-testid="nav-register-link">Crear cuenta</Link>
             </>
           )}
         </div>

@@ -148,7 +148,9 @@
 }
 
 .about-cta .btn-primary {
+  display: inline-block;
   margin-top: 0.9rem;
+  text-decoration: none;
 }
 
 @media (max-width: 900px) {

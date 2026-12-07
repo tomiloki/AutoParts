@@ -53,7 +53,7 @@ export default function ProductDetail() {
     if (value < 1) value = 1;
     if (value > product.quantity) {
       value = product.quantity;
-      toast.warn(`Stock maximo disponible: ${product.quantity}`, {
+      toast.warn(`Stock máximo disponible: ${product.quantity}`, {
         toastId: `detail-stock-max-${product.id}`,
       });
     }
@@ -118,8 +118,8 @@ export default function ProductDetail() {
           </p>
 
           <div className="description">
-            <h2>Descripcion tecnica</h2>
-            <p>{product.description || 'Producto sin descripcion extendida.'}</p>
+            <h2>Descripción</h2>
+            <p>{product.description || 'Este producto no tiene descripción.'}</p>
           </div>
 
           <div className="product-detail-actions">

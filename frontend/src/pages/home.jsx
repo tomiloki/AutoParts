@@ -7,18 +7,18 @@ import '../styles/home.css';
 
 const features = [
   {
-    title: 'Calidad Verificada',
-    copy: 'Stock con trazabilidad tecnica y control por SKU.',
+    title: 'Stock al día',
+    copy: 'El stock se descuenta solo cuando el pago se confirma.',
     icon: Award,
   },
   {
-    title: 'Despacho Agil',
-    copy: 'Cobertura nacional con ventanas de entrega claras.',
+    title: 'Pago con Webpay',
+    copy: 'Pago en ambiente de integración, con reembolso automático si falla la orden.',
     icon: Truck,
   },
   {
-    title: 'Soporte Experto',
-    copy: 'Asistencia en seleccion de piezas y compatibilidad.',
+    title: 'Canal para distribuidores',
+    copy: 'Cuentas aprobadas por un administrador, con precio mayorista.',
     icon: CheckCircle,
   },
 ];
@@ -37,7 +37,7 @@ export default function Home() {
             transition={{ duration: 0.45 }}
             className="home-kicker"
           >
-            Plataforma automotriz para compra profesional
+            Repuestos automotrices
           </motion.p>
 
           <motion.h1
@@ -46,7 +46,7 @@ export default function Home() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.55, delay: 0.08 }}
           >
-            Rendimiento Premium Para Cada Servicio
+            Repuestos para tu auto y para tu taller
           </motion.h1>
 
           <motion.p
@@ -55,8 +55,8 @@ export default function Home() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.55, delay: 0.15 }}
           >
-            AutoParts conecta stock, compra y operacion comercial en una experiencia unica para clientes finales,
-            distribuidores y equipo administrativo.
+            Compra como cliente o como distribuidor en el mismo catálogo. AutoParts es una tienda ficticia: los pagos
+            usan el ambiente de integración de Webpay y no generan cobros reales.
           </motion.p>
 
           <motion.div
@@ -66,16 +66,16 @@ export default function Home() {
             transition={{ duration: 0.45, delay: 0.22 }}
           >
             <button type="button" className="btn-primary" onClick={() => navigate('/catalog')}>
-              Explorar Catalogo
+              Ver catálogo
             </button>
             <button type="button" className="btn-secondary" onClick={() => navigate('/catalog/b2b')}>
-              Ver Canal B2B
+              Canal B2B
             </button>
           </motion.div>
         </div>
       </section>
 
-      <section className="page-shell feature-strip" aria-label="Diferenciales principales">
+      <section className="page-shell feature-strip" aria-label="Características de la tienda">
         {features.map((feature, index) => {
           const Icon = feature.icon;
           return (
@@ -95,25 +95,25 @@ export default function Home() {
         })}
       </section>
 
-      <section className="page-shell proof-grid" aria-label="Indicadores operativos">
+      <section className="page-shell proof-grid" aria-label="Resumen del proyecto">
         <div>
-          <h2>Operacion Con Estilo Tecnico</h2>
+          <h2>Qué puedes probar</h2>
           <p>
-            Una interfaz clara acelera ventas, reduce errores de picking y mejora tiempos de respuesta en postventa.
+            El flujo completo de una tienda: desde buscar un repuesto hasta que el administrador ve la venta en el backoffice.
           </p>
         </div>
         <ul>
-          <li><strong>+80</strong> SKU activos listos para despacho.</li>
-          <li><strong>B2C + B2B</strong> en una sola arquitectura operativa.</li>
-          <li><strong>Webpay sandbox</strong> integrado para flujo de pago trazable.</li>
+          <li><strong>80</strong> productos de demostración en 16 categorías.</li>
+          <li><strong>B2C y B2B</strong> con precios distintos según el rol.</li>
+          <li><strong>Backoffice</strong> para productos, órdenes, pagos y usuarios.</li>
         </ul>
       </section>
 
       <section className="page-shell distributor-panel" aria-labelledby="dist-title">
         <div>
-          <h2 id="dist-title">Acceso Para Distribuidores</h2>
+          <h2 id="dist-title">Acceso para distribuidores</h2>
           <p>
-            Solicita habilitacion de cuenta mayorista y recibe condiciones comerciales con precios por canal.
+            Los talleres y tiendas pueden pedir una cuenta mayorista para comprar con precio de distribuidor.
           </p>
         </div>
 

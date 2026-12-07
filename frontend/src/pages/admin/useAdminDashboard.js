@@ -30,7 +30,6 @@ export const INITIAL_PRODUCT_FORM = {
   price: '',
   quantity: '',
   description: '',
-  author: 'admin',
 };
 
 function categoryIdFor(product) {
@@ -90,10 +89,10 @@ export function useAdminDashboard() {
   const summaryCards = useMemo(() => {
     if (!metrics) return [];
     return [
-      { label: 'Ordenes totales', value: metrics.orders_total },
+      { label: 'Órdenes totales', value: metrics.orders_total },
       { label: 'Pendientes', value: metrics.orders_pending },
       { label: 'Completadas', value: metrics.orders_completed },
-      { label: 'Stock critico', value: metrics.stock_critical },
+      { label: 'Stock crítico', value: metrics.stock_critical },
       { label: 'Ingresos', value: `$${Math.round(metrics.revenue_paid || 0).toLocaleString('es-CL')}` },
     ];
   }, [metrics]);
@@ -115,28 +114,28 @@ export function useAdminDashboard() {
     try {
       await createAdminCategory({ name: categoryName.trim() });
       setCategoryName('');
-      showOperationMessage('Categoria creada');
+      showOperationMessage('Categoría creada');
       await loadData();
     } catch {
-      setError('No fue posible crear la categoria.');
+      setError('No fue posible crear la categoría.');
     }
   };
 
   const handleDeleteCategory = async (category) => {
     const hasProducts = products.some((product) => categoryIdFor(product) === category.id);
     if (hasProducts) {
-      setError('No se puede eliminar una categoria con productos asociados.');
+      setError('No se puede eliminar una categoría con productos asociados.');
       return;
     }
 
-    if (!window.confirm(`Eliminar categoria "${category.name}"?`)) return;
+    if (!window.confirm(`¿Eliminar la categoría "${category.name}"?`)) return;
 
     try {
       await deleteAdminCategory(category.id);
-      showOperationMessage('Categoria eliminada');
+      showOperationMessage('Categoría eliminada');
       await loadData();
     } catch {
-      setError('No fue posible eliminar la categoria.');
+      setError('No fue posible eliminar la categoría.');
     }
   };
 
@@ -176,12 +175,11 @@ export function useAdminDashboard() {
       price: String(product.price),
       quantity: String(product.quantity),
       description: product.description || '',
-      author: product.author || 'admin',
     });
   };
 
   const handleDeleteProduct = async (product) => {
-    if (!window.confirm(`Eliminar producto "${product.name}"?`)) return;
+    if (!window.confirm(`¿Eliminar el producto "${product.name}"?`)) return;
 
     try {
       await deleteAdminProduct(product.id);

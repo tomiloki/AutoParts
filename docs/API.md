@@ -27,7 +27,7 @@
   - contrato publico: no expone campos internos como `internal_code` o `author`
 
 - `GET /api/catalog/`
-  - alias de listado de catalogo
+  - alias de listado de catálogo
 
 ## Carrito
 - `GET /api/cart/`
@@ -66,6 +66,7 @@ Notas:
 - `GET /api/admin/metrics/`
 - `GET/POST/PATCH/DELETE /api/admin/products/`
   - `DELETE` responde `400` si el producto tiene pedidos asociados (se conserva el historial de ventas); para retirarlo del catálogo se deja su stock en 0.
+  - `author` es de solo lectura: el backend guarda el usuario administrador que creó el producto.
 - `GET/POST/DELETE /api/admin/categories/`
 - `GET/PATCH /api/admin/orders/`
 - `GET/PATCH /api/admin/payments/`

@@ -5,6 +5,7 @@ import { initWebpay } from '../services/paymentService';
 import { getOrderById } from '../services/orderService';
 import '../styles/orderSummary.css';
 import ProductImage from '../components/ProductImage';
+import { ORDER_STATUS_LABELS, labelFor } from '../constants/labels';
 
 const PAYABLE_STATUSES = ['pendiente', 'pago_en_proceso'];
 
@@ -22,7 +23,7 @@ export default function OrderSummary() {
         if (mounted) setOrder(data);
       })
       .catch(() => {
-        if (mounted) setError('No se encontro la orden solicitada.');
+        if (mounted) setError('No se encontró la orden solicitada.');
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -87,10 +88,10 @@ export default function OrderSummary() {
         <header className="order-header">
           <div>
             <p className="order-label">Orden #{order.id}</p>
-            <h1>Resumen de Compra</h1>
+            <h1>Resumen de compra</h1>
             <p className="order-date">Emitida el {formattedDate}</p>
           </div>
-          <p className={`order-status status-${order.status}`}>{order.status}</p>
+          <p className={`order-status status-${order.status}`}>{labelFor(ORDER_STATUS_LABELS, order.status)}</p>
         </header>
 
         <ul className="order-items-list" data-testid="order-items-list">
@@ -119,7 +120,7 @@ export default function OrderSummary() {
 
         <div className="order-total" data-testid="order-total">
           <p>Subtotal: ${totals.subtotal.toLocaleString('es-CL')} CLP</p>
-          <p className="total-line">Total (+ IVA): ${totals.total.toLocaleString('es-CL')} CLP</p>
+          <p className="total-line">Total con IVA: ${totals.total.toLocaleString('es-CL')} CLP</p>
         </div>
 
         <footer className="order-actions">

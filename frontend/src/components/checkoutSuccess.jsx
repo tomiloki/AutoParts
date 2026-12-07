@@ -15,14 +15,14 @@ function RefundNotice({ refund }) {
     return (
       <p data-testid="checkout-refund">
         Te devolvimos ${formatCLP(refund.amount)} CLP. Dependiendo de tu banco, el abono puede tardar
-        algunos dias habiles en verse reflejado.
+        algunos días hábiles en verse reflejado.
       </p>
     );
   }
   return (
     <p data-testid="checkout-refund">
-      No pudimos devolver automaticamente los ${formatCLP(refund.amount)} CLP cobrados. Te contactaremos
-      para gestionar la devolucion.
+      No pudimos devolver automáticamente los ${formatCLP(refund.amount)} CLP cobrados. Te contactaremos
+      para gestionar la devolución.
     </p>
   );
 }
@@ -76,7 +76,7 @@ export default function CheckoutSuccess() {
       <main className="page-shell checkout-success-page">
         <div className="checkout-success-card">
           <h1>Pago cancelado</h1>
-          <p>La transaccion fue cancelada o expiro antes de confirmarse.</p>
+          <p>La transacción fue cancelada o expiró antes de confirmarse.</p>
           {tbkToken && <p className="subtotal">Referencia Webpay: {tbkToken}</p>}
           <div className="actions">
             <Link to="/profile" className="btn-secondary">Volver a pedidos</Link>
@@ -88,7 +88,7 @@ export default function CheckoutSuccess() {
   }
 
   if (!tokenWs) {
-    return <p className="state-panel error">No se encontro token de pago.</p>;
+    return <p className="state-panel error">No se encontró el token de pago.</p>;
   }
 
   if (error) {
@@ -134,7 +134,7 @@ export default function CheckoutSuccess() {
       <main className="page-shell checkout-success-page">
         <div className="checkout-success-card" data-testid="checkout-rejected">
           <h1>Pago rechazado</h1>
-          <p>Webpay no autorizo el pago, asi que no se hizo ningun cargo. Puedes intentarlo nuevamente.</p>
+          <p>Webpay no autorizó el pago, así que no se hizo ningún cargo. Puedes intentarlo nuevamente.</p>
           <div className="actions">
             <Link to="/profile" className="btn-secondary">Ver mis pedidos</Link>
             <Link to="/cart" className="btn-primary">Volver al carrito</Link>
