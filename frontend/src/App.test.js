@@ -354,3 +354,21 @@ test('catalog shows the wholesale notice to distributors', async () => {
 
   expect(await screen.findByTestId('catalog-b2b-notice')).toBeInTheDocument();
 });
+
+test('navbar hides the navigation row when scrolling down and shows it when scrolling up', async () => {
+  getCartItems.mockResolvedValue([]);
+  renderWithRouter(<Navbar />);
+  const nav = screen.getByRole('navigation', { name: 'Navegación principal' });
+  const scrollTo = async (y) => {
+    Object.defineProperty(window, 'scrollY', { value: y, configurable: true, writable: true });
+    fireEvent.scroll(window);
+  };
+
+  await scrollTo(600);
+  await waitFor(() => expect(nav).toHaveClass('is-hidden'));
+
+  await scrollTo(400);
+  await waitFor(() => expect(nav).not.toHaveClass('is-hidden'));
+
+  Object.defineProperty(window, 'scrollY', { value: 0, configurable: true, writable: true });
+});

@@ -8,6 +8,9 @@ import { getCategories } from '../services/categoryService';
 import { CART_UPDATED_EVENT } from '../utils/cartEvents';
 import '../styles/navbar.css';
 
+const NAV_HIDE_FROM = 120;
+const SCROLL_TOLERANCE = 8;
+
 function normalize(value = '') {
   return value
     .toLowerCase()
@@ -21,8 +24,54 @@ export default function Navbar() {
   const [categories, setCategories] = useState([]);
   const [cartCount, setCartCount] = useState(0);
   const [catsOpen, setCatsOpen] = useState(false);
+  const [navHidden, setNavHidden] = useState(false);
   const dropdownRef = useRef(null);
+  const headerRef = useRef(null);
+  const navRef = useRef(null);
   const navigate = useNavigate();
+
+  // Al bajar se esconde la fila de navegación y al subir vuelve; la fila principal queda fija.
+  useEffect(() => {
+    let lastY = window.scrollY;
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(() => {
+        const y = window.scrollY;
+        const delta = y - lastY;
+        if (y < NAV_HIDE_FROM) {
+          setNavHidden(false);
+          lastY = y;
+        } else if (Math.abs(delta) > SCROLL_TOLERANCE) {
+          setNavHidden(delta > 0);
+          lastY = y;
+        }
+        ticking = false;
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const hideNav = navHidden && !catsOpen;
+
+  // Publica la altura visible del header para los elementos sticky de cada página.
+  useEffect(() => {
+    const rootStyle = document.documentElement.style;
+    const update = () => {
+      const mainHeight = headerRef.current?.offsetHeight ?? 0;
+      const navHeight = navRef.current?.offsetHeight ?? 0;
+      rootStyle.setProperty('--header-main-h', `${mainHeight}px`);
+      rootStyle.setProperty('--header-offset', `${mainHeight + (hideNav ? 0 : navHeight)}px`);
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(update);
+    if (headerRef.current) observer.observe(headerRef.current);
+    if (navRef.current) observer.observe(navRef.current);
+    return () => observer.disconnect();
+  }, [hideNav]);
 
   useEffect(() => {
     getCategories().then(setCategories).catch(() => setCategories([]));
@@ -90,69 +139,75 @@ export default function Navbar() {
   const isB2B = isLoggedIn && (role === 'distributor' || role === 'admin');
 
   return (
-    <header className="site-header">
-      <div className="header-main">
-        <div className="page-shell header-main-inner">
-          <Link to="/" className="brand" aria-label="AutoParts inicio">
-            <span className="brand-mark" aria-hidden="true">AP</span>
-            <span className="brand-name">AutoParts</span>
-          </Link>
+    <>
+      <header className="site-header" ref={headerRef}>
+        <div className="header-main">
+          <div className="page-shell header-main-inner">
+            <Link to="/" className="brand" aria-label="AutoParts inicio">
+              <span className="brand-mark" aria-hidden="true">AP</span>
+              <span className="brand-name">AutoParts</span>
+            </Link>
 
-          <form className="header-search" onSubmit={handleSearch} role="search" aria-label="Buscar productos">
-            <input
-              type="search"
-              name="search"
-              autoComplete="off"
-              placeholder="Buscar por producto, marca, SKU o categoría"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              data-testid="nav-search-input"
-            />
-            <button type="submit" aria-label="Buscar">
-              <Search size={18} aria-hidden="true" />
-            </button>
-          </form>
+            <form className="header-search" onSubmit={handleSearch} role="search" aria-label="Buscar productos">
+              <input
+                type="search"
+                name="search"
+                autoComplete="off"
+                placeholder="Buscar por producto, marca, SKU o categoría"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                data-testid="nav-search-input"
+              />
+              <button type="submit" aria-label="Buscar">
+                <Search size={18} aria-hidden="true" />
+              </button>
+            </form>
 
-          <div className="header-actions">
-            {isLoggedIn ? (
-              <>
-                <Link to="/profile" className="header-action" data-testid="nav-profile-link">
-                  <User size={20} aria-hidden="true" />
-                  <span>Mi cuenta</span>
-                </Link>
-                <Link to="/cart" className="header-action" data-testid="nav-cart-link">
-                  <span className="cart-icon">
-                    <ShoppingCart size={20} aria-hidden="true" />
-                    {cartCount > 0 && (
-                      <span className="cart-badge" data-testid="nav-cart-count">
-                        {cartCount > 99 ? '99+' : cartCount}
-                      </span>
-                    )}
-                  </span>
-                  <span>Carrito</span>
-                </Link>
-                <button
-                  onClick={logout}
-                  className="header-action header-logout"
-                  aria-label="Cerrar sesión"
-                  title="Cerrar sesión"
-                  type="button"
-                  data-testid="nav-logout-btn"
-                >
-                  <LogOut size={18} aria-hidden="true" />
-                </button>
-              </>
-            ) : (
-              <>
-                <Link to="/login" className="btn-secondary" data-testid="nav-login-link">Iniciar sesión</Link>
-                <Link to="/register" className="btn-primary" data-testid="nav-register-link">Crear cuenta</Link>
-              </>
-            )}
+            <div className="header-actions">
+              {isLoggedIn ? (
+                <>
+                  <Link to="/profile" className="header-action" data-testid="nav-profile-link">
+                    <User size={20} aria-hidden="true" />
+                    <span>Mi cuenta</span>
+                  </Link>
+                  <Link to="/cart" className="header-action" data-testid="nav-cart-link">
+                    <span className="cart-icon">
+                      <ShoppingCart size={20} aria-hidden="true" />
+                      {cartCount > 0 && (
+                        <span className="cart-badge" data-testid="nav-cart-count">
+                          {cartCount > 99 ? '99+' : cartCount}
+                        </span>
+                      )}
+                    </span>
+                    <span>Carrito</span>
+                  </Link>
+                  <button
+                    onClick={logout}
+                    className="header-action header-logout"
+                    aria-label="Cerrar sesión"
+                    title="Cerrar sesión"
+                    type="button"
+                    data-testid="nav-logout-btn"
+                  >
+                    <LogOut size={18} aria-hidden="true" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link to="/login" className="btn-secondary" data-testid="nav-login-link">Iniciar sesión</Link>
+                  <Link to="/register" className="btn-primary" data-testid="nav-register-link">Crear cuenta</Link>
+                </>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      </header>
 
-      <nav className="header-nav" aria-label="Navegación principal">
+      <nav
+        className={`header-nav${hideNav ? ' is-hidden' : ''}`}
+        aria-label="Navegación principal"
+        ref={navRef}
+      >
         <div className="page-shell header-nav-inner">
           <div className="menu-dropdown" ref={dropdownRef}>
             <button
@@ -203,6 +258,6 @@ export default function Navbar() {
           </div>
         </div>
       </nav>
-    </header>
+    </>
   );
 }

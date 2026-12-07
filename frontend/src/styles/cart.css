@@ -165,7 +165,8 @@
 
 .cart-summary-panel {
   position: sticky;
-  top: 128px;
+  top: calc(var(--header-offset, 113px) + var(--space-4));
+  transition: top 0.2s ease;
   padding: var(--space-5);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);

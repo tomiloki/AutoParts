@@ -225,6 +225,85 @@
   flex: none;
 }
 
+/* Franja de servicios bajo el banner */
+.home-services {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: calc(var(--space-3) - var(--space-6));
+  margin-bottom: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.home-services li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+
+.home-services li + li {
+  border-left: 1px solid var(--border);
+}
+
+.home-services-icon {
+  flex: none;
+  color: var(--accent);
+}
+
+.home-services-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.home-services-text {
+  margin: 0.1rem 0 0;
+  font-size: 0.82rem;
+  color: var(--text-2);
+  line-height: 1.4;
+}
+
+@media (max-width: 1100px) {
+  .home-services {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .home-services li + li {
+    border-left: 0;
+  }
+
+  .home-services li:nth-child(even) {
+    border-left: 1px solid var(--border);
+  }
+
+  .home-services li:nth-child(n + 3) {
+    border-top: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 640px) {
+  .home-services {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-services li {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .home-services li:nth-child(even) {
+    border-left: 0;
+  }
+
+  .home-services li + li {
+    border-top: 1px solid var(--border);
+  }
+}
+
 @media (max-width: 1100px) {
   .category-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));

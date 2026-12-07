@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Boxes, ClipboardList, ShieldCheck, Wrench } from 'lucide-react';
 
 import ProductCard from '../components/productCard';
 import { useAuth } from '../context/authContext';
@@ -12,6 +12,13 @@ import '../styles/catalog.css';
 import '../styles/home.css';
 
 const FEATURED_COUNT = 5;
+
+const SERVICES = [
+  { icon: ShieldCheck, title: 'Compra segura', text: 'Paga con Webpay: débito, crédito o prepago.' },
+  { icon: Boxes, title: 'Stock en línea', text: 'Lo que ves disponible está en bodega.' },
+  { icon: ClipboardList, title: 'Seguimiento de pedidos', text: 'Revisa el estado de cada orden en tu cuenta.' },
+  { icon: Wrench, title: 'Precio para talleres', text: 'Cuenta de distribuidor con precio mayorista.' },
+];
 
 // Prefiere productos con stock de categorías distintas para que la portada no repita lo mismo.
 function pickFeatured(products) {
@@ -80,6 +87,18 @@ export default function Home() {
           <img src="/categorias/discos-de-freno.jpg" alt="" />
         </div>
       </section>
+
+      <ul className="page-shell home-services" aria-label="Por qué comprar en AutoParts">
+        {SERVICES.map(({ icon: Icon, title, text }) => (
+          <li key={title}>
+            <Icon size={22} className="home-services-icon" aria-hidden="true" />
+            <div>
+              <p className="home-services-title">{title}</p>
+              <p className="home-services-text">{text}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
 
       <section className="page-shell home-section" aria-labelledby="home-categories-title">
         <div className="section-head">
