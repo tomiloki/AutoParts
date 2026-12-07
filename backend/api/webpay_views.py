@@ -18,7 +18,7 @@ from rest_framework.views import APIView
 
 from .models import CartItem, Order, Payment, Product
 from .serializers import OrderSerializer
-from .services import compute_order_subtotal, compute_total_with_tax
+from .services import compute_order_subtotal, compute_total_with_tax, expire_stale_orders
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +65,7 @@ class WebpayInitView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        expire_stale_orders()
         order = get_object_or_404(Order, id=request.data.get("order_id"), user=request.user)
 
         if order.status in {Order.STATUS_COMPLETED, Order.STATUS_CANCELLED}:
@@ -227,7 +228,8 @@ class WebpayCommitView(APIView):
             "already_committed": already_committed,
         }
 
-    def _reject(self, payment, order, *, token, charged_amount, error, detail, event):
+    def _reject(self, payment, order, *, token, charged_amount, error, detail, event,
+                order_status=Order.STATUS_REJECTED):
         """Rechaza el pedido. Si Webpay alcanzo a cobrar, pide el reembolso del monto cobrado."""
         if charged_amount:
             refunded = refund_transaction(token, charged_amount)
@@ -236,7 +238,7 @@ class WebpayCommitView(APIView):
             payment.status = Payment.STATUS_REJECTED
         payment.paid_at = None
         payment.save(update_fields=["status", "paid_at"])
-        order.status = Order.STATUS_REJECTED
+        order.status = order_status
         order.save(update_fields=["status"])
 
         log = logger.error if payment.status == Payment.STATUS_REFUND_PENDING else logger.warning
@@ -329,6 +331,19 @@ class WebpayCommitView(APIView):
         commit_is_authorized = commit.get("status") == "AUTHORIZED"
         # Monto que Webpay efectivamente cobro: es lo que hay que devolver si el pedido se rechaza.
         charged_amount = commit_amount if commit_is_authorized else 0
+
+        if order.status == Order.STATUS_CANCELLED:
+            # El pedido expiro mientras el cliente estaba en Webpay: no se despacha y se devuelve el cobro.
+            return self._reject(
+                payment,
+                order,
+                token=token,
+                charged_amount=charged_amount,
+                error="El pedido expiro antes de confirmar el pago.",
+                detail=[],
+                event="webpay_commit_expired_order",
+                order_status=Order.STATUS_CANCELLED,
+            )
 
         if commit_buy_order != expected_buy_order or commit_amount != expected_amount:
             return self._reject(

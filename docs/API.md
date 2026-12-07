@@ -10,9 +10,11 @@
   - body: `username`, `email`, `password`, `role`
   - role permitido: `customer`, `distributor`
   - con `distributor` la cuenta se crea como `customer` y `distributor_requested=true`; el canal B2B y los precios mayoristas se habilitan cuando un admin la aprueba.
+  - límite por IP: 20 registros por hora (`THROTTLE_REGISTER_RATE`); al superarlo responde `429`.
 
 - `POST /api/token/`
   - body: `username`, `password`
+  - límite por IP: 10 intentos por minuto (`THROTTLE_LOGIN_RATE`); al superarlo responde `429` con `Retry-After`.
   - response incluye JWT con claims `role` y `username`
 
 - `POST /api/token/refresh/`
@@ -42,6 +44,7 @@ Nota de comportamiento:
 - `POST /api/orders/` genera el pedido para pago, pero no vacia carrito ni descuenta stock aun.
 - El precio de cada item lo fija el backend al crear el pedido: lista B2B (`B2B_DISCOUNT_PERCENT`, 12% por defecto) para `distributor` y `admin`, precio normal para el resto. El carrito (`subtotal`) usa la misma regla.
 - El descuento de stock y la conciliacion de carrito se ejecutan al confirmar `POST /api/webpay/commit/` autorizado.
+- Los pedidos sin pagar (`pendiente` o `pago_en_proceso`) se cancelan después de `ORDER_EXPIRATION_MINUTES` (60 por defecto). La expiración se aplica al consultar pedidos, pagos o métricas y al iniciar un pago; en producción también se puede programar `python manage.py expire_orders` con cron. Si Webpay confirma un cobro de un pedido ya cancelado, el backend lo reembolsa.
 
 ## Pagos
 - `POST /api/webpay/init/` (`order_id`)

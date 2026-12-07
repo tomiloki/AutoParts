@@ -1,19 +1,30 @@
+import os
+import subprocess
+import sys
+from datetime import timedelta
 from decimal import Decimal
+from io import StringIO
 from unittest.mock import Mock, patch
 
 import jwt
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.test import override_settings
+from django.conf import settings
+from django.core.cache import cache
+from django.core.management import call_command
+from django.test import SimpleTestCase, override_settings
+from django.utils import timezone
 from requests.exceptions import RequestException
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from .models import CartItem, Category, Order, OrderItem, Payment, Product, User
-from .services import compute_total_with_tax
+from .services import compute_total_with_tax, expire_stale_orders
 
 
 class EcommerceApiTests(APITestCase):
     def setUp(self):
+        # Los contadores de throttling viven en la cache; se limpian para que cada test parta de cero.
+        cache.clear()
         self.password = "StrongPass123!"
         self.category = Category.objects.create(name="Frenos")
         self.product = Product.objects.create(
@@ -417,6 +428,100 @@ class EcommerceApiTests(APITestCase):
         response = self.client.delete(f"/api/admin/products/{self.product.id}/")
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
 
+    def test_login_is_rate_limited_per_ip(self):
+        wrong_credentials = {"username": self.customer.username, "password": self.password[::-1]}
+        for _ in range(10):
+            response = self.client.post("/api/token/", wrong_credentials, format="json")
+            self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        blocked = self.client.post(
+            "/api/token/", {"username": "customer1", "password": self.password}, format="json"
+        )
+        self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertTrue(blocked.data["detail"].startswith("Demasiados intentos."))
+        self.assertIn("Retry-After", blocked.headers)
+
+    def test_register_is_rate_limited_per_ip(self):
+        for index in range(20):
+            self.client.post(
+                "/api/register/",
+                {
+                    "username": f"spam{index}",
+                    "email": f"spam{index}@example.com",
+                    "password": self.password,
+                    "role": "customer",
+                },
+                format="json",
+            )
+        blocked = self.client.post(
+            "/api/register/",
+            {"username": "spam-final", "email": "spam-final@example.com", "password": self.password, "role": "customer"},
+            format="json",
+        )
+        self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertFalse(User.objects.filter(username="spam-final").exists())
+
+    def _backdate(self, order, minutes):
+        Order.objects.filter(id=order.id).update(created_at=timezone.now() - timedelta(minutes=minutes))
+
+    def test_expire_stale_orders_cancels_only_old_unpaid_orders(self):
+        limit = settings.ORDER_EXPIRATION_MINUTES
+        stale = Order.objects.create(user=self.customer, status=Order.STATUS_PAYMENT_IN_PROGRESS)
+        stale_payment = Payment.objects.create(
+            order=stale, amount=Decimal("11900"), method="webpay", status=Payment.STATUS_INITIATED
+        )
+        fresh = Order.objects.create(user=self.customer, status=Order.STATUS_PENDING)
+        completed = Order.objects.create(user=self.customer, status=Order.STATUS_COMPLETED)
+        self._backdate(stale, limit + 5)
+        self._backdate(completed, limit + 5)
+
+        self.assertEqual(expire_stale_orders(), 1)
+
+        for order in (stale, fresh, completed):
+            order.refresh_from_db()
+        stale_payment.refresh_from_db()
+        self.assertEqual(stale.status, Order.STATUS_CANCELLED)
+        self.assertEqual(stale_payment.status, Payment.STATUS_REJECTED)
+        self.assertEqual(fresh.status, Order.STATUS_PENDING)
+        self.assertEqual(completed.status, Order.STATUS_COMPLETED)
+
+    def test_expire_orders_command_and_user_orders_listing(self):
+        stale = Order.objects.create(user=self.customer, status=Order.STATUS_PENDING)
+        self._backdate(stale, settings.ORDER_EXPIRATION_MINUTES + 1)
+
+        self.authenticate("customer1")
+        listing = self.client.get("/api/orders/user/")
+        self.assertEqual(listing.data[0]["status"], Order.STATUS_CANCELLED)
+
+        output = StringIO()
+        call_command("expire_orders", stdout=output)
+        self.assertIn("Pedidos expirados: 0", output.getvalue())
+
+    @patch("api.webpay_views.requests.post")
+    @patch("api.webpay_views.requests.put")
+    def test_commit_on_expired_order_refunds_the_charge(self, mock_put, mock_post):
+        order = Order.objects.create(user=self.customer, status=Order.STATUS_CANCELLED)
+        OrderItem.objects.create(order=order, product=self.product, quantity=1, price=Decimal("10000"))
+        payment = Payment.objects.create(
+            order=order, amount=Decimal("11900"), method="webpay",
+            status=Payment.STATUS_REJECTED, token_ws="token-expirado",
+        )
+        mock_put.return_value = self._mock_response(
+            {"status": "AUTHORIZED", "buy_order": str(order.id), "amount": 11900}
+        )
+        mock_post.return_value = self._mock_response({"type": "NULLIFIED"})
+
+        response = self.client.post("/api/webpay/commit/", {"token_ws": "token-expirado"}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.data["refund"], {"status": Payment.STATUS_REFUNDED, "amount": 11900})
+        order.refresh_from_db()
+        payment.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(order.status, Order.STATUS_CANCELLED)
+        self.assertEqual(payment.status, Payment.STATUS_REFUNDED)
+        self.assertEqual(self.product.quantity, 20)
+
     def test_payment_endpoint_deprecated_and_admin_only(self):
         self.authenticate("customer1")
         forbidden_response = self.client.post("/api/payments/", {}, format="json")
@@ -512,3 +617,32 @@ class EcommerceApiTests(APITestCase):
         response = self.client.get("/api/health/", HTTP_X_REQUEST_ID="qa-request-123")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.headers.get("X-Request-ID"), "qa-request-123")
+
+
+class SecretKeySettingsTests(SimpleTestCase):
+    """Carga settings en un proceso aparte para probar la validacion de DJANGO_SECRET_KEY."""
+
+    def _load_settings(self, **env):
+        clean_env = {key: value for key, value in os.environ.items() if not key.startswith("DJANGO_")}
+        clean_env.update(env)
+        return subprocess.run(
+            [sys.executable, "-c", "import backend.settings"],
+            cwd=settings.BASE_DIR,
+            env=clean_env,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_production_requires_real_secret_key(self):
+        for key in ("", "replace-me-with-a-strong-secret", "django-insecure-abc"):
+            result = self._load_settings(DJANGO_DEBUG="False", DJANGO_SECRET_KEY=key)
+            self.assertNotEqual(result.returncode, 0, key)
+            self.assertIn("ImproperlyConfigured", result.stderr)
+
+    def test_production_accepts_custom_secret_key(self):
+        result = self._load_settings(DJANGO_DEBUG="False", DJANGO_SECRET_KEY="una-clave-propia-larga-y-aleatoria")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_debug_allows_placeholder_secret_key(self):
+        result = self._load_settings(DJANGO_DEBUG="True", DJANGO_SECRET_KEY="replace-me-with-a-strong-secret")
+        self.assertEqual(result.returncode, 0, result.stderr)

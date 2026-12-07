@@ -13,7 +13,8 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .models import CartItem, Category, Order, OrderItem, Payment, Product, User
 from .permissions import IsAdminRole
-from .services import has_b2b_pricing, unit_price_for
+from .services import expire_stale_orders, has_b2b_pricing, unit_price_for
+from .throttling import SpanishThrottleMixin
 from .serializers import (
     CartItemSerializer,
     CategorySerializer,
@@ -31,8 +32,9 @@ from .serializers import (
 logger = logging.getLogger(__name__)
 
 
-class CustomTokenObtainPairView(TokenObtainPairView):
+class CustomTokenObtainPairView(SpanishThrottleMixin, TokenObtainPairView):
     serializer_class = CustomTokenObtainPairSerializer
+    throttle_scope = "login"
 
 
 def build_products_queryset(request):
@@ -72,10 +74,11 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
         return context
 
 
-class RegisterView(generics.CreateAPIView):
+class RegisterView(SpanishThrottleMixin, generics.CreateAPIView):
     queryset = User.objects.all()
     serializer_class = UserRegisterSerializer
     permission_classes = [AllowAny]
+    throttle_scope = "register"
 
 
 class PaymentView(APIView):
@@ -231,6 +234,7 @@ class OrderDetailView(generics.RetrieveAPIView):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
+        expire_stale_orders()
         return Order.objects.filter(user=self.request.user).prefetch_related("items__product")
 
 
@@ -246,6 +250,7 @@ class UserOrdersListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        expire_stale_orders()
         orders = (
             Order.objects.filter(user=request.user)
             .order_by("-created_at")
@@ -296,6 +301,10 @@ class AdminOrderViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated, IsAdminRole]
     http_method_names = ["get", "patch", "head", "options"]
 
+    def list(self, request, *args, **kwargs):
+        expire_stale_orders()
+        return super().list(request, *args, **kwargs)
+
     def partial_update(self, request, *args, **kwargs):
         order = self.get_object()
         new_status = request.data.get("status")
@@ -317,6 +326,10 @@ class AdminPaymentViewSet(viewsets.ModelViewSet):
     serializer_class = PaymentAdminSerializer
     permission_classes = [IsAuthenticated, IsAdminRole]
     http_method_names = ["get", "patch", "head", "options"]
+
+    def list(self, request, *args, **kwargs):
+        expire_stale_orders()
+        return super().list(request, *args, **kwargs)
 
     def partial_update(self, request, *args, **kwargs):
         payment = self.get_object()
@@ -430,6 +443,7 @@ class AdminMetricsView(APIView):
     permission_classes = [IsAuthenticated, IsAdminRole]
 
     def get(self, request):
+        expire_stale_orders()
         paid_total = Payment.objects.filter(status=Payment.STATUS_PAID).aggregate(total=Sum("amount"))["total"]
         metrics = {
             "orders_total": Order.objects.count(),

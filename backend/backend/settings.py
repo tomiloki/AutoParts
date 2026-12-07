@@ -2,6 +2,8 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 
 def env_bool(name: str, default: bool = False) -> bool:
     value = os.getenv(name)
@@ -17,8 +19,17 @@ def env_list(name: str, default: str = "") -> list[str]:
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "django-insecure-change-this-secret")
 DEBUG = env_bool("DJANGO_DEBUG", False)
+
+# Valores de ejemplo que nunca deben llegar a un servidor publicado.
+PLACEHOLDER_SECRET_KEYS = {"", "replace-me-with-a-strong-secret"}
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "").strip()
+if SECRET_KEY in PLACEHOLDER_SECRET_KEYS or SECRET_KEY.startswith("django-insecure"):
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            "Define DJANGO_SECRET_KEY con un valor propio, largo y aleatorio cuando DJANGO_DEBUG=False."
+        )
+    SECRET_KEY = "django-insecure-solo-para-desarrollo-local"
 
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
@@ -133,6 +144,13 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": int(os.getenv("API_PAGE_SIZE", "12")),
+    # Limites por IP para los endpoints publicos de autenticacion (ver api/throttling.py).
+    "DEFAULT_THROTTLE_RATES": {
+        "login": os.getenv("THROTTLE_LOGIN_RATE", "10/minute"),
+        "register": os.getenv("THROTTLE_REGISTER_RATE", "20/hour"),
+    },
+    # Cantidad de proxies delante de Django (p. ej. 1 en Render o detras de Nginx) para leer la IP real.
+    "NUM_PROXIES": int(os.environ["DRF_NUM_PROXIES"]) if os.getenv("DRF_NUM_PROXIES") else None,
 }
 
 SPECTACULAR_SETTINGS = {
@@ -158,6 +176,9 @@ WEBPAY_TIMEOUT_SECONDS = int(os.getenv("WEBPAY_TIMEOUT_SECONDS", "20"))
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 
 B2B_DISCOUNT_PERCENT = float(os.getenv("B2B_DISCOUNT_PERCENT", "12"))
+
+# Minutos tras los cuales un pedido sin pagar (pendiente o con pago iniciado) se cancela.
+ORDER_EXPIRATION_MINUTES = int(os.getenv("ORDER_EXPIRATION_MINUTES", "60"))
 
 LOG_LEVEL = os.getenv("DJANGO_LOG_LEVEL", "INFO")
 LOGGING = {
