@@ -160,7 +160,7 @@ export default function CheckoutSuccess() {
           <ul className="success-items-list">
             {items.map((item, index) => (
               <li key={`${item.product.id}-${index}`} className="success-item">
-                <ProductImage src={item.product.image} alt={item.product.name} className="item-thumb" loading="lazy" />
+                <ProductImage src={item.product.image} alt={item.product.name} category={item.product.category?.name} className="item-thumb" loading="lazy" />
                 <div className="item-info">
                   <p className="item-name">{item.product.name}</p>
                   <p className="item-qty">Cantidad: {item.quantity}</p>

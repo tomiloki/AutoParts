@@ -2,6 +2,7 @@ import os
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.core.files.storage import default_storage
 from django.core.management import BaseCommand, call_command
 
 from api.models import Category, Product
@@ -34,6 +35,7 @@ class Command(BaseCommand):
             self._load_products_fixture()
 
         self._ensure_demo_product()
+        self._clear_missing_images()
         self._rebalance_catalog_stock(force_all=options["reset_stock"])
         self._ensure_demo_users(force_passwords=options["force_passwords"])
         self.stdout.write(self.style.SUCCESS("Bootstrap completado correctamente."))
@@ -119,6 +121,17 @@ class Command(BaseCommand):
             self.stdout.write(
                 f"Usuario {action}: {payload['username']} ({payload['role']})"
             )
+
+    def _clear_missing_images(self):
+        """Quita referencias a fotos que no existen en media/, para que el frontend use la foto de la categoria."""
+        cleared = 0
+        for product in Product.objects.exclude(image=""):
+            if not default_storage.exists(product.image.name):
+                product.image = ""
+                product.save(update_fields=["image"])
+                cleared += 1
+        if cleared:
+            self.stdout.write(f"Imagenes inexistentes quitadas: {cleared}")
 
     def _ensure_demo_product(self):
         category, _ = Category.objects.get_or_create(name="Pastillas de freno")

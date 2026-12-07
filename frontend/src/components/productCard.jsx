@@ -67,7 +67,7 @@ export default function ProductCard({ product }) {
       {outOfStock && <div className="overlay" aria-hidden="true">Agotado</div>}
 
       <div className="image-container">
-        <ProductImage src={product.image} alt={product.name} loading="lazy" width="480" height="360" />
+        <ProductImage src={product.image} alt={product.name} category={product.category?.name} loading="lazy" width="480" height="360" />
       </div>
 
       <h3 className="product-name">{product.name}</h3>

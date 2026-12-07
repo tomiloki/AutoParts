@@ -99,10 +99,12 @@ export default function ProductDetail() {
           <ProductImage
             src={product.image}
             alt={product.name}
+            category={product.category?.name}
             loading="eager"
             width="900"
             height="720"
           />
+          {!product.image && <p className="media-note">Imagen referencial de la categoría</p>}
         </div>
 
         <section className="product-info">

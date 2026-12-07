@@ -33,6 +33,15 @@ export default function Footer() {
                 Repositorio en GitHub
               </a>
             </li>
+            <li>
+              <a
+                href="https://github.com/tomiloki/Integracion/blob/main/docs/CREDITOS-IMAGENES.md"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Créditos de imágenes
+              </a>
+            </li>
           </ul>
         </section>
       </div>

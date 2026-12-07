@@ -97,6 +97,7 @@ export default function OrderSummary() {
                 <ProductImage
                   src={item.product.image}
                   alt={item.product.name}
+                  category={item.product.category?.name}
                   className="thumb-small"
                   loading="lazy"
                 />

@@ -37,6 +37,18 @@
   object-fit: cover;
 }
 
+.media-note {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  margin: 0;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius-pill);
+  background: rgba(8, 12, 18, 0.78);
+  color: var(--text-mid);
+  font-size: 0.78rem;
+}
+
 .badge-out {
   position: absolute;
   top: 0.65rem;

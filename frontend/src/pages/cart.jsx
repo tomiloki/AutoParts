@@ -122,7 +122,7 @@ export default function Cart() {
                   onClick={() => navigate(`/product/${product.id}`)}
                   aria-label={`Ver detalle de ${product.name}`}
                 >
-                  <ProductImage className="item-thumb" src={product.image} alt={product.name} loading="lazy" />
+                  <ProductImage className="item-thumb" src={product.image} alt={product.name} category={product.category?.name} loading="lazy" />
                   <div className="item-meta">
                     <p className="item-name">{product.name}</p>
                     <p className="item-price">
