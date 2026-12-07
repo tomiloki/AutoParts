@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 import jwt
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.test import override_settings
+from requests.exceptions import RequestException
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -304,6 +305,117 @@ class EcommerceApiTests(APITestCase):
         self.assertEqual(payment.status, Payment.STATUS_PAID)
         self.assertEqual(self.product.quantity, 18)
         self.assertEqual(cart_item.quantity, 1)
+
+    def _paid_order_without_stock(self, quantity=2):
+        """Pedido con pago iniciado cuyo stock se agoto mientras el cliente pagaba."""
+        order = Order.objects.create(user=self.customer, status=Order.STATUS_PAYMENT_IN_PROGRESS)
+        OrderItem.objects.create(order=order, product=self.product, quantity=quantity, price=Decimal("10000"))
+        payment = Payment.objects.create(
+            order=order,
+            amount=Decimal("23800"),
+            method="webpay",
+            status=Payment.STATUS_INITIATED,
+            token_ws="token-sin-stock",
+        )
+        self.product.quantity = 1
+        self.product.save(update_fields=["quantity"])
+        return order, payment
+
+    @staticmethod
+    def _mock_response(payload):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = payload
+        return response
+
+    @patch("api.webpay_views.requests.post")
+    @patch("api.webpay_views.requests.put")
+    def test_commit_without_stock_refunds_the_charge(self, mock_put, mock_post):
+        order, payment = self._paid_order_without_stock()
+        mock_put.return_value = self._mock_response(
+            {"status": "AUTHORIZED", "buy_order": str(order.id), "amount": 23800}
+        )
+        mock_post.return_value = self._mock_response({"type": "REVERSED"})
+
+        response = self.client.post("/api/webpay/commit/", {"token_ws": "token-sin-stock"}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.data["refund"], {"status": Payment.STATUS_REFUNDED, "amount": 23800})
+        refund_url = mock_post.call_args.args[0]
+        self.assertTrue(refund_url.endswith("/transactions/token-sin-stock/refunds"))
+        self.assertEqual(mock_post.call_args.kwargs["json"], {"amount": 23800})
+
+        order.refresh_from_db()
+        payment.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(order.status, Order.STATUS_REJECTED)
+        self.assertEqual(payment.status, Payment.STATUS_REFUNDED)
+        self.assertEqual(self.product.quantity, 1)
+
+        # Un segundo commit con el mismo token no vuelve a llamar a Webpay.
+        mock_put.reset_mock()
+        retry = self.client.post("/api/webpay/commit/", {"token_ws": "token-sin-stock"}, format="json")
+        self.assertEqual(retry.status_code, status.HTTP_409_CONFLICT)
+        self.assertTrue(retry.data["already_committed"])
+        mock_put.assert_not_called()
+
+    @patch("api.webpay_views.requests.post")
+    @patch("api.webpay_views.requests.put")
+    def test_commit_without_stock_flags_failed_refund(self, mock_put, mock_post):
+        order, payment = self._paid_order_without_stock()
+        mock_put.return_value = self._mock_response(
+            {"status": "AUTHORIZED", "buy_order": str(order.id), "amount": 23800}
+        )
+        mock_post.side_effect = RequestException("timeout")
+
+        response = self.client.post("/api/webpay/commit/", {"token_ws": "token-sin-stock"}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.data["refund"]["status"], Payment.STATUS_REFUND_PENDING)
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.STATUS_REFUND_PENDING)
+
+    @patch("api.webpay_views.requests.post")
+    @patch("api.webpay_views.requests.put")
+    def test_rejected_card_without_stock_does_not_refund(self, mock_put, mock_post):
+        order, payment = self._paid_order_without_stock()
+        mock_put.return_value = self._mock_response(
+            {"status": "FAILED", "buy_order": str(order.id), "amount": 23800}
+        )
+
+        response = self.client.post("/api/webpay/commit/", {"token_ws": "token-sin-stock"}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        mock_post.assert_not_called()
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.STATUS_REJECTED)
+
+    @patch("api.webpay_views.requests.post")
+    def test_webpay_init_checks_stock_before_charging(self, mock_post):
+        order, _ = self._paid_order_without_stock()
+        self.authenticate("customer1")
+
+        response = self.client.post("/api/webpay/init/", {"order_id": order.id}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertIn("Disco de freno", response.data["detail"][0])
+        mock_post.assert_not_called()
+
+    def test_admin_cannot_delete_product_with_orders(self):
+        order = Order.objects.create(user=self.customer)
+        OrderItem.objects.create(order=order, product=self.product, quantity=1, price=Decimal("10000"))
+        self.authenticate("admin1")
+
+        response = self.client.delete(f"/api/admin/products/{self.product.id}/")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(Product.objects.filter(id=self.product.id).exists())
+        self.assertTrue(OrderItem.objects.filter(order=order).exists())
+
+    def test_admin_can_delete_product_without_orders(self):
+        self.authenticate("admin1")
+        response = self.client.delete(f"/api/admin/products/{self.product.id}/")
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
 
     def test_payment_endpoint_deprecated_and_admin_only(self):
         self.authenticate("customer1")

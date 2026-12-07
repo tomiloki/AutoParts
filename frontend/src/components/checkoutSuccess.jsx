@@ -6,6 +6,26 @@ import { getOrderById } from '../services/orderService';
 import { commitWebpay } from '../services/paymentService';
 import '../styles/checkoutSuccess.css';
 
+const formatCLP = (value) => Math.round(Number(value) || 0).toLocaleString('es-CL');
+
+function RefundNotice({ refund }) {
+  if (!refund) return null;
+  if (refund.status === 'reembolsado') {
+    return (
+      <p data-testid="checkout-refund">
+        Te devolvimos ${formatCLP(refund.amount)} CLP. Dependiendo de tu banco, el abono puede tardar
+        algunos dias habiles en verse reflejado.
+      </p>
+    );
+  }
+  return (
+    <p data-testid="checkout-refund">
+      No pudimos devolver automaticamente los ${formatCLP(refund.amount)} CLP cobrados. Te contactaremos
+      para gestionar la devolucion.
+    </p>
+  );
+}
+
 export default function CheckoutSuccess() {
   const { user } = useAuth();
   const [params] = useSearchParams();
@@ -15,6 +35,7 @@ export default function CheckoutSuccess() {
   const [result, setResult] = useState(null);
   const [order, setOrder] = useState(null);
   const [error, setError] = useState('');
+  const [failure, setFailure] = useState(null);
   const didCommit = useRef(false);
 
   useEffect(() => {
@@ -39,7 +60,14 @@ export default function CheckoutSuccess() {
           }
         }
       })
-      .catch(() => setError('No fue posible confirmar el pago con Webpay.'));
+      .catch((err) => {
+        const data = err.response?.data;
+        if (data?.payment) {
+          setFailure(data);
+          return;
+        }
+        setError('No fue posible confirmar el pago con Webpay.');
+      });
   }, [tokenWs]);
 
   if (cancelled) {
@@ -74,9 +102,46 @@ export default function CheckoutSuccess() {
     );
   }
 
+  if (failure) {
+    const reasons = Array.isArray(failure.detail) ? failure.detail : [];
+    return (
+      <main className="page-shell checkout-success-page">
+        <div className="checkout-success-card" data-testid="checkout-failure">
+          <h1>Pedido no completado</h1>
+          <p>{failure.error}</p>
+          {reasons.length > 0 && (
+            <ul className="checkout-reasons">
+              {reasons.map((reason) => <li key={reason}>{reason}</li>)}
+            </ul>
+          )}
+          <RefundNotice refund={failure.refund} />
+          <div className="actions">
+            <Link to="/profile" className="btn-secondary">Ver mis pedidos</Link>
+            <Link to="/cart" className="btn-primary">Volver al carrito</Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   if (!result) return <p className="state-panel">Confirmando pago...</p>;
 
   const { commit, payment } = result;
+
+  if (payment?.payment_status !== 'pagado') {
+    return (
+      <main className="page-shell checkout-success-page">
+        <div className="checkout-success-card" data-testid="checkout-rejected">
+          <h1>Pago rechazado</h1>
+          <p>Webpay no autorizo el pago, asi que no se hizo ningun cargo. Puedes intentarlo nuevamente.</p>
+          <div className="actions">
+            <Link to="/profile" className="btn-secondary">Ver mis pedidos</Link>
+            <Link to="/cart" className="btn-primary">Volver al carrito</Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
   const items = order?.items || [];
   const orderId = order?.id || payment?.order_id;
   const subtotal = items.reduce((sum, item) => sum + item.quantity * item.price, 0);

@@ -275,6 +275,20 @@ class AdminProductViewSet(viewsets.ModelViewSet):
     serializer_class = ProductAdminSerializer
     permission_classes = [IsAuthenticated, IsAdminRole]
 
+    def destroy(self, request, *args, **kwargs):
+        product = self.get_object()
+        if OrderItem.objects.filter(product=product).exists():
+            return Response(
+                {
+                    "detail": (
+                        "No se puede eliminar un producto con pedidos asociados. "
+                        "Para retirarlo del catalogo, deja su stock en 0."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return super().destroy(request, *args, **kwargs)
+
 
 class AdminOrderViewSet(viewsets.ModelViewSet):
     queryset = Order.objects.select_related("user").prefetch_related("items__product").all().order_by("-created_at")
@@ -319,7 +333,7 @@ class AdminPaymentViewSet(viewsets.ModelViewSet):
         if new_status == Payment.STATUS_PAID:
             payment.paid_at = timezone.now()
             payment.order.status = Order.STATUS_COMPLETED
-        elif new_status == Payment.STATUS_REJECTED:
+        elif new_status in {Payment.STATUS_REJECTED, Payment.STATUS_REFUNDED, Payment.STATUS_REFUND_PENDING}:
             payment.paid_at = None
             payment.order.status = Order.STATUS_REJECTED
         elif new_status == Payment.STATUS_INITIATED:

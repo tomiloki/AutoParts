@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import App from './App';
 import Navbar from './components/Navbar';
+import CheckoutSuccess from './components/checkoutSuccess';
 import ProductCard from './components/productCard';
 import Cart from './pages/cart';
 import Catalog from './pages/catalog';
@@ -13,6 +14,7 @@ import * as authContext from './context/authContext';
 import { addToCart, getCartItems } from './services/cartService';
 import { getCategories } from './services/categoryService';
 import { getProducts } from './services/productService';
+import { commitWebpay } from './services/paymentService';
 
 jest.mock('./services/categoryService', () => ({
   getCategories: jest.fn(),
@@ -20,6 +22,11 @@ jest.mock('./services/categoryService', () => ({
 
 jest.mock('./services/productService', () => ({
   getProducts: jest.fn(),
+}));
+
+jest.mock('./services/paymentService', () => ({
+  commitWebpay: jest.fn(),
+  initWebpay: jest.fn(),
 }));
 
 jest.mock('./services/cartService', () => ({
@@ -174,4 +181,35 @@ test('users table lets the admin approve or reject distributor requests', () => 
 
   fireEvent.click(screen.getByTestId('reject-distributor-7'));
   expect(onRejectDistributor).toHaveBeenCalledWith(7);
+});
+
+test('checkout explains the refund when stock ran out after payment', async () => {
+  commitWebpay.mockRejectedValue({
+    response: {
+      status: 409,
+      data: {
+        error: 'No se pudo finalizar el pedido por falta de stock.',
+        detail: ['Stock insuficiente para Filtro premium. Quedan 0 unidades.'],
+        payment: { order_id: 5, payment_status: 'reembolsado' },
+        refund: { status: 'reembolsado', amount: 23800 },
+      },
+    },
+  });
+
+  renderWithRouter(<CheckoutSuccess />, '/checkout/success?token_ws=tok-1');
+
+  expect(await screen.findByTestId('checkout-failure')).toHaveTextContent('Pedido no completado');
+  expect(screen.getByText('Stock insuficiente para Filtro premium. Quedan 0 unidades.')).toBeInTheDocument();
+  expect(screen.getByTestId('checkout-refund')).toHaveTextContent('Te devolvimos $23.800 CLP');
+});
+
+test('checkout does not claim success when Webpay rejects the card', async () => {
+  commitWebpay.mockResolvedValue({
+    payment: { order_id: 5, payment_status: 'rechazado' },
+    commit: { status: 'FAILED' },
+  });
+
+  renderWithRouter(<CheckoutSuccess />, '/checkout/success?token_ws=tok-2');
+
+  expect(await screen.findByTestId('checkout-rejected')).toHaveTextContent('Pago rechazado');
 });

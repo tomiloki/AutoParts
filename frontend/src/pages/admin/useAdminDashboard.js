@@ -18,7 +18,7 @@ import {
 } from '../../services/adminService';
 
 export const ORDER_STATUSES = ['pendiente', 'pago_en_proceso', 'completado', 'rechazado', 'cancelado'];
-export const PAYMENT_STATUSES = ['pendiente', 'iniciada', 'pagado', 'rechazado'];
+export const PAYMENT_STATUSES = ['pendiente', 'iniciada', 'pagado', 'rechazado', 'reembolsado', 'reembolso_pendiente'];
 export const USER_ROLES = ['customer', 'distributor', 'admin'];
 
 export const INITIAL_PRODUCT_FORM = {
@@ -188,8 +188,8 @@ export function useAdminDashboard() {
       showOperationMessage('Producto eliminado');
       if (editingProductId === product.id) resetProductForm();
       await loadData();
-    } catch {
-      setError('No fue posible eliminar el producto.');
+    } catch (err) {
+      setError(err.response?.data?.detail || 'No fue posible eliminar el producto.');
     }
   };
 

@@ -22,6 +22,44 @@ from .services import compute_order_subtotal, compute_total_with_tax
 
 logger = logging.getLogger(__name__)
 
+WEBPAY_TRANSACTIONS_PATH = "/rswebpaytransaction/api/webpay/v1.2/transactions"
+REFUND_OK_TYPES = {"REVERSED", "NULLIFIED"}
+
+
+def webpay_headers() -> dict:
+    return {
+        "Tbk-Api-Key-Id": settings.WEBPAY_COMMERCE_CODE,
+        "Tbk-Api-Key-Secret": settings.WEBPAY_API_KEY,
+        "Content-Type": "application/json",
+    }
+
+
+def stock_problems(order_items) -> list:
+    """Mensajes de los items que piden mas unidades de las que hay en stock."""
+    return [
+        f"Stock insuficiente para {item.product.name}. Quedan {item.product.quantity} unidades."
+        for item in order_items
+        if item.quantity > item.product.quantity
+    ]
+
+
+def refund_transaction(token: str, amount: int) -> bool:
+    """Anula o reversa en Webpay el monto cobrado. Devuelve True si Transbank lo acepto."""
+    url = f"{settings.WEBPAY_HOST}{WEBPAY_TRANSACTIONS_PATH}/{token}/refunds"
+    try:
+        response = requests.post(
+            url,
+            json={"amount": amount},
+            headers=webpay_headers(),
+            timeout=settings.WEBPAY_TIMEOUT_SECONDS,
+        )
+        response.raise_for_status()
+        refund = response.json()
+    except (RequestException, ValueError):
+        logger.exception("Error al reembolsar transaccion Webpay token=%s", token)
+        return False
+    return refund.get("type") in REFUND_OK_TYPES
+
 
 class WebpayInitView(APIView):
     permission_classes = [IsAuthenticated]
@@ -32,7 +70,7 @@ class WebpayInitView(APIView):
         if order.status in {Order.STATUS_COMPLETED, Order.STATUS_CANCELLED}:
             return Response({"error": "El pedido no admite nuevos pagos."}, status=status.HTTP_400_BAD_REQUEST)
 
-        items = list(order.items.all())
+        items = list(order.items.select_related("product"))
         if not items:
             return Response({"error": "El pedido no tiene productos."}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -51,6 +89,15 @@ class WebpayInitView(APIView):
                 status=status.HTTP_200_OK,
             )
 
+        # Se revisa antes de cobrar para no enviar a Webpay un pedido que ya no se puede despachar.
+        # El commit vuelve a revisarlo con bloqueo, porque el stock puede cambiar mientras el cliente paga.
+        problems = stock_problems(items)
+        if problems:
+            return Response(
+                {"error": "Hay productos sin stock suficiente.", "detail": problems},
+                status=status.HTTP_409_CONFLICT,
+            )
+
         session_id = f"{request.user.id}-{order.id}-{int(timezone.now().timestamp())}"
         buy_order = str(order.id)
         return_url = request.build_absolute_uri(reverse("webpay-return"))
@@ -62,18 +109,13 @@ class WebpayInitView(APIView):
             "return_url": return_url,
         }
 
-        url = f"{settings.WEBPAY_HOST}/rswebpaytransaction/api/webpay/v1.2/transactions"
-        headers = {
-            "Tbk-Api-Key-Id": settings.WEBPAY_COMMERCE_CODE,
-            "Tbk-Api-Key-Secret": settings.WEBPAY_API_KEY,
-            "Content-Type": "application/json",
-        }
+        url = f"{settings.WEBPAY_HOST}{WEBPAY_TRANSACTIONS_PATH}"
 
         try:
             response = requests.post(
                 url,
                 json=payload,
-                headers=headers,
+                headers=webpay_headers(),
                 timeout=settings.WEBPAY_TIMEOUT_SECONDS,
             )
             response.raise_for_status()
@@ -185,6 +227,44 @@ class WebpayCommitView(APIView):
             "already_committed": already_committed,
         }
 
+    def _reject(self, payment, order, *, token, charged_amount, error, detail, event):
+        """Rechaza el pedido. Si Webpay alcanzo a cobrar, pide el reembolso del monto cobrado."""
+        if charged_amount:
+            refunded = refund_transaction(token, charged_amount)
+            payment.status = Payment.STATUS_REFUNDED if refunded else Payment.STATUS_REFUND_PENDING
+        else:
+            payment.status = Payment.STATUS_REJECTED
+        payment.paid_at = None
+        payment.save(update_fields=["status", "paid_at"])
+        order.status = Order.STATUS_REJECTED
+        order.save(update_fields=["status"])
+
+        log = logger.error if payment.status == Payment.STATUS_REFUND_PENDING else logger.warning
+        log(
+            "Webpay commit rejected",
+            extra={
+                "event": event,
+                "payment_id": payment.id,
+                "order_id": order.id,
+                "payment_status": payment.status,
+            },
+        )
+        return Response(
+            {
+                "error": error,
+                "detail": detail,
+                "payment": self._payment_summary(payment),
+                "refund": self._refund_summary(payment, charged_amount),
+            },
+            status=status.HTTP_409_CONFLICT,
+        )
+
+    @staticmethod
+    def _refund_summary(payment, charged_amount):
+        if payment.status not in {Payment.STATUS_REFUNDED, Payment.STATUS_REFUND_PENDING}:
+            return None
+        return {"status": payment.status, "amount": charged_amount}
+
     def post(self, request):
         token = request.data.get("token_ws")
         if not token:
@@ -213,17 +293,23 @@ class WebpayCommitView(APIView):
                 status=status.HTTP_200_OK,
             )
 
-        url = f"{settings.WEBPAY_HOST}/rswebpaytransaction/api/webpay/v1.2/transactions/{token}"
-        headers = {
-            "Tbk-Api-Key-Id": settings.WEBPAY_COMMERCE_CODE,
-            "Tbk-Api-Key-Secret": settings.WEBPAY_API_KEY,
-            "Content-Type": "application/json",
-        }
+        if payment.status in {Payment.STATUS_REFUNDED, Payment.STATUS_REFUND_PENDING}:
+            return Response(
+                {
+                    "error": "El pedido fue rechazado y el pago se devolvio.",
+                    "payment": self._payment_summary(payment, already_committed=True),
+                    "refund": self._refund_summary(payment, int(payment.amount)),
+                    "already_committed": True,
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        url = f"{settings.WEBPAY_HOST}{WEBPAY_TRANSACTIONS_PATH}/{token}"
 
         try:
             response = requests.put(
                 url,
-                headers=headers,
+                headers=webpay_headers(),
                 timeout=settings.WEBPAY_TIMEOUT_SECONDS,
             )
             response.raise_for_status()
@@ -240,36 +326,26 @@ class WebpayCommitView(APIView):
 
         commit_buy_order = str(commit.get("buy_order", ""))
         commit_amount = int(commit.get("amount", 0))
+        commit_is_authorized = commit.get("status") == "AUTHORIZED"
+        # Monto que Webpay efectivamente cobro: es lo que hay que devolver si el pedido se rechaza.
+        charged_amount = commit_amount if commit_is_authorized else 0
 
         if commit_buy_order != expected_buy_order or commit_amount != expected_amount:
-            payment.status = Payment.STATUS_REJECTED
-            payment.save(update_fields=["status"])
-            order.status = Order.STATUS_REJECTED
-            order.save(update_fields=["status"])
-            logger.warning(
-                "Webpay commit rejected due to mismatched order data",
-                extra={
-                    "event": "webpay_commit_mismatch",
-                    "payment_id": payment.id,
-                    "order_id": order.id,
-                    "path": request.path,
-                    "method": request.method,
+            return self._reject(
+                payment,
+                order,
+                token=token,
+                charged_amount=charged_amount,
+                error="La respuesta de Webpay no coincide con el pedido.",
+                detail={
+                    "expected_buy_order": expected_buy_order,
+                    "expected_amount": expected_amount,
+                    "commit_buy_order": commit_buy_order,
+                    "commit_amount": commit_amount,
                 },
-            )
-            return Response(
-                {
-                    "error": "La respuesta de Webpay no coincide con el pedido.",
-                    "detail": {
-                        "expected_buy_order": expected_buy_order,
-                        "expected_amount": expected_amount,
-                        "commit_buy_order": commit_buy_order,
-                        "commit_amount": commit_amount,
-                    },
-                },
-                status=status.HTTP_400_BAD_REQUEST,
+                event="webpay_commit_mismatch",
             )
 
-        commit_is_authorized = commit.get("status") == "AUTHORIZED"
         if commit_is_authorized:
             try:
                 with transaction.atomic():
@@ -282,16 +358,10 @@ class WebpayCommitView(APIView):
                     }
 
                     for item in order_items:
-                        product = locked_products[item.product_id]
-                        if item.quantity > product.quantity:
-                            raise ValidationError(
-                                {
-                                    "error": (
-                                        f"Stock insuficiente para {product.name}. "
-                                        f"Quedan {product.quantity} unidades."
-                                    )
-                                }
-                            )
+                        item.product = locked_products[item.product_id]
+                    problems = stock_problems(order_items)
+                    if problems:
+                        raise ValidationError(problems)
 
                     for item in order_items:
                         product = locked_products[item.product_id]
@@ -317,28 +387,14 @@ class WebpayCommitView(APIView):
                     order.status = Order.STATUS_COMPLETED
                     order.save(update_fields=["status"])
             except ValidationError as exc:
-                payment.status = Payment.STATUS_REJECTED
-                payment.paid_at = None
-                payment.save(update_fields=["status", "paid_at"])
-                order.status = Order.STATUS_REJECTED
-                order.save(update_fields=["status"])
-
-                logger.warning(
-                    "Webpay commit rejected due to stock conflict",
-                    extra={
-                        "event": "webpay_commit_stock_conflict",
-                        "payment_id": payment.id,
-                        "order_id": order.id,
-                        "path": request.path,
-                        "method": request.method,
-                    },
-                )
-                return Response(
-                    {
-                        "error": "No se pudo finalizar el pago por conflicto de stock.",
-                        "detail": getattr(exc, "detail", str(exc)),
-                    },
-                    status=status.HTTP_409_CONFLICT,
+                return self._reject(
+                    payment,
+                    order,
+                    token=token,
+                    charged_amount=charged_amount,
+                    error="No se pudo finalizar el pedido por falta de stock.",
+                    detail=getattr(exc, "detail", str(exc)),
+                    event="webpay_commit_stock_conflict",
                 )
         else:
             payment.status = Payment.STATUS_REJECTED

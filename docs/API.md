@@ -45,10 +45,13 @@ Nota de comportamiento:
 
 ## Pagos
 - `POST /api/webpay/init/` (`order_id`)
+  - responde `409` con `detail` (lista de mensajes) si algún producto ya no tiene stock suficiente; en ese caso no se crea la transacción.
 - `POST /api/webpay/return/` (callback de retorno Webpay)
 - `POST /api/webpay/commit/` (`token_ws`)
   - response publica minima: `payment`, `commit`, `already_committed`
   - no devuelve detalle completo de usuario/productos; el frontend autenticado puede consultar `GET /api/orders/{id}/`
+  - si Webpay autorizó el cobro pero el pedido no se puede completar (stock agotado mientras el cliente pagaba, o monto/orden que no coinciden), el backend pide el reembolso a Webpay (`POST .../transactions/{token}/refunds`), marca el pedido `rechazado` y responde `409` con `error`, `detail`, `payment` y `refund` (`{status, amount}`).
+  - estados de pago: `reembolsado` si Webpay aceptó la devolución; `reembolso_pendiente` si falló y hay que gestionarla manualmente.
 
 Notas:
 - `POST /api/payments/` esta deprecado y responde `410`.
@@ -59,6 +62,7 @@ Notas:
 ## Admin (requiere rol admin)
 - `GET /api/admin/metrics/`
 - `GET/POST/PATCH/DELETE /api/admin/products/`
+  - `DELETE` responde `400` si el producto tiene pedidos asociados (se conserva el historial de ventas); para retirarlo del catálogo se deja su stock en 0.
 - `GET/POST/DELETE /api/admin/categories/`
 - `GET/PATCH /api/admin/orders/`
 - `GET/PATCH /api/admin/payments/`
