@@ -50,3 +50,11 @@ class BootstrapPortfolioCommandTests(TestCase):
         self.assertNotEqual(self.in_stock_product.quantity, 3)
         self.assertGreaterEqual(self.in_stock_product.quantity, 8)
         self.assertGreaterEqual(self.out_of_stock_product.quantity, 8)
+
+    def test_bootstrap_clears_images_missing_from_media(self):
+        Product.objects.filter(pk=self.in_stock_product.pk).update(image="products/no-existe.jpg")
+
+        call_command("bootstrap_portfolio", "--skip-fixtures")
+
+        self.in_stock_product.refresh_from_db()
+        self.assertEqual(self.in_stock_product.image.name, "")

@@ -100,7 +100,7 @@ export default function Profile() {
                 <ul>
                   {order.items.map((item, index) => (
                     <li key={`${item.product.id}-${index}`} className="order-item">
-                      <ProductImage src={item.product.image} alt={item.product.name} className="thumb-small" />
+                      <ProductImage src={item.product.image} alt={item.product.name} category={item.product.category?.name} className="thumb-small" />
                       <span className="item-name">{item.product.name}</span>
                       <span className="item-qty">x{item.quantity}</span>
                       <span className="item-subtotal">${(item.quantity * item.price).toLocaleString('es-CL')} CLP</span>
