@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 
 import {
@@ -55,13 +55,28 @@ export function PromoManager({
     onChange((prev) => ({ ...prev, [field]: value }));
   };
   const sortedProducts = [...products].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  const formRef = useRef(null);
+
+  // En celular el formulario queda bajo la tabla: al editar se baja hasta él para que se note el cambio.
+  const startEdit = (promo) => {
+    onEdit(promo);
+    const section = formRef.current;
+    if (!section) return;
+    const { top } = section.getBoundingClientRect();
+    const offset = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-offset')) || 0;
+    if (top < offset || top > window.innerHeight - 160) {
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      section.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    }
+    section.querySelector('select, input')?.focus({ preventScroll: true });
+  };
   const visibleIds = new Set(promos.filter((promo) => promo.is_active).slice(0, PROMO_SLOTS).map((promo) => promo.id));
 
   return (
     <>
       <section className="admin-card" aria-label="Tarjetas de la portada" data-testid="admin-promos">
-        <div className="table-wrap">
-          <table>
+        <div className="table-wrap is-stacked">
+          <table className="admin-promos-table">
             <thead>
               <tr>
                 <th>Orden</th>
@@ -80,17 +95,23 @@ export function PromoManager({
               )}
               {promos.map((promo) => (
                 <tr key={promo.id}>
-                  <td>{promo.position}</td>
-                  <td>{promo.kind_label}</td>
-                  <td>{promo.title}</td>
-                  <td>{promo.product ? `${promo.product.name} (${promo.product.sku})` : promo.link}</td>
-                  <td>
+                  <td className="cell-position">
+                    <span className="admin-mobile-only admin-cell-label">Orden </span>
+                    {promo.position}
+                  </td>
+                  <td className="cell-kind">{promo.kind_label}</td>
+                  <td className="cell-title">{promo.title}</td>
+                  <td className="cell-target">
+                    <span className="admin-mobile-only admin-cell-label">Lleva a </span>
+                    {promo.product ? `${promo.product.name} (${promo.product.sku})` : promo.link}
+                  </td>
+                  <td className="cell-state">
                     {!promo.is_active && 'Pausada'}
                     {promo.is_active && (visibleIds.has(promo.id) ? 'En portada' : 'Activa, sin espacio')}
                   </td>
-                  <td>
+                  <td className="cell-actions">
                     <div className="table-actions">
-                      <button type="button" className="btn-secondary btn-mini" onClick={() => onEdit(promo)}>
+                      <button type="button" className="btn-secondary btn-mini" onClick={() => startEdit(promo)}>
                         Editar
                       </button>
                       <button type="button" className="btn-secondary btn-mini" onClick={() => onToggle(promo)}>
@@ -108,7 +129,7 @@ export function PromoManager({
         </div>
       </section>
 
-      <section className="admin-card" aria-labelledby="admin-promo-form-title">
+      <section ref={formRef} className="admin-card admin-promo-form" aria-labelledby="admin-promo-form-title">
         <h2 id="admin-promo-form-title">{editingPromoId ? 'Editar tarjeta' : 'Nueva tarjeta'}</h2>
         <form onSubmit={onSubmit} className="admin-form grid-form" aria-label="Formulario de tarjeta de portada">
           <label className="admin-field">

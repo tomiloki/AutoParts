@@ -97,14 +97,14 @@ Notas:
   - `author` es de solo lectura: el backend guarda el usuario administrador que creó el producto.
   - `sale_active` pausa o reactiva la oferta sin borrar `sale_price`: con la oferta pausada la tienda no muestra `sale_price` y cobra el precio normal.
 - `GET/POST /api/admin/categories/`, `PATCH/DELETE /api/admin/categories/{id}/`: el nombre no se puede repetir (sin distinguir mayúsculas). Al eliminar una categoría sus productos quedan sin categoría y ocultos; la respuesta indica cuántos en `hidden_products`
-- `GET /api/admin/orders/`: páginas de 20, del más reciente al más antiguo
+- `GET /api/admin/orders/`: páginas de 10, del más reciente al más antiguo
   - filtros: `status`, `segment` (`b2c` o `b2b`), `date_from` y `date_to` (`AAAA-MM-DD`, día del pedido) y `q`
   - `q` busca en usuario, correo, nombre y empresa del cliente; un número busca además ese pedido y `#12` busca solo el pedido 12
   - cada pedido trae `customer`, `segment`, `units`, `total` (con IVA) y `payment_status`
 - `GET /api/admin/orders/{id}/`: además `items` (producto, cantidad, precio unitario y subtotal), `net_amount`, `tax_amount`, `payment` y `actions`, las acciones posibles en su estado
 - `POST /api/admin/orders/{id}/cancel/`: solo con el pedido sin pagar (`pendiente` o `pago_en_proceso`); su pago pendiente queda `rechazado`. Si el cliente igual termina de pagar en Webpay, el cobro se reembolsa
 - `POST /api/admin/orders/{id}/retry-refund/`: solo con el pago en `reembolso_pendiente`; vuelve a pedir el reembolso a Transbank y responde `502` si no lo acepta
-- `GET /api/admin/payments/`: páginas de 20, con filtros `status` y `q` (igual que en pedidos)
+- `GET /api/admin/payments/`: páginas de 10, con filtros `status` y `q` (igual que en pedidos)
 - El estado de pedidos y pagos lo mueve Webpay: no se edita a mano (`PATCH` responde `405`).
 - `GET/PATCH /api/admin/users/`
   - `PATCH` soporta `role`, `is_active` y `distributor_requested`.

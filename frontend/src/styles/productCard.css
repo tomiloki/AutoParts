@@ -93,19 +93,26 @@
 }
 
 .product-sku {
+  overflow: hidden;
   margin: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--text-3);
   font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
 }
 
 .product-card-footer {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.5rem;
   margin-top: auto;
-  padding-top: 0.45rem;
+  padding-top: 0.2rem;
+}
+
+.product-card-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.35rem;
+  flex-wrap: wrap;
 }
 
 .product-price {
@@ -124,7 +131,7 @@
 
 .product-stock {
   margin: 0;
-  font-size: 0.76rem;
+  font-size: 0.72rem;
   white-space: nowrap;
 }
 
@@ -146,13 +153,21 @@
 }
 
 .product-price-before {
+  min-height: 1.1em;
   margin: 0;
   color: var(--text-3);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
-  line-height: 1.2;
+  line-height: 1.1;
 }
 
 .product-price.sale {
   color: var(--accent);
+}
+
+/* En celulares angostos un poco menos de margen interno, para que "IVA incluido" y el stock quepan en una línea. */
+@media (max-width: 400px) {
+  .product-card-body {
+    padding-inline: 0.7rem;
+  }
 }

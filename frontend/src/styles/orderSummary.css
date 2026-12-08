@@ -129,9 +129,26 @@
 }
 
 @media (max-width: 680px) {
+  /* El estado queda arriba a la derecha, junto al número de orden. */
   .order-header {
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "label status"
+      "title title"
+      "date date";
+    align-items: center;
+    gap: 0 var(--space-3);
   }
+
+  .order-heading {
+    display: contents;
+  }
+
+  .order-header .order-label { grid-area: label; }
+  .order-header h1 { grid-area: title; }
+  .order-header .order-date { grid-area: date; }
+  .order-header .order-status { grid-area: status; }
 
   .order-summary-card .order-item {
     grid-template-columns: 48px minmax(0, 1fr) auto;

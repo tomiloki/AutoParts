@@ -894,13 +894,13 @@ class EcommerceApiTests(APITestCase):
         self.assertEqual(bad_date.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("date_from", bad_date.data)
 
-    def test_admin_orders_are_paginated_by_twenty(self):
-        for _ in range(21):
+    def test_admin_orders_are_paginated_by_ten(self):
+        for _ in range(11):
             self._order(self.customer)
         self.authenticate("admin1")
         first = self.client.get("/api/admin/orders/").data
-        self.assertEqual(first["count"], 21)
-        self.assertEqual(len(first["results"]), 20)
+        self.assertEqual(first["count"], 11)
+        self.assertEqual(len(first["results"]), 10)
         self.assertEqual(len(self.client.get("/api/admin/orders/", {"page": 2}).data["results"]), 1)
 
     def test_admin_order_detail_and_cancel_only_while_unpaid(self):

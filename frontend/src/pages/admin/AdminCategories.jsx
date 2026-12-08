@@ -3,6 +3,7 @@ import { Link, useOutletContext } from 'react-router-dom';
 
 import { createAdminCategory, deleteAdminCategory, updateAdminCategory } from '../../services/adminService';
 import { AdminPageHeader } from './AdminLayout';
+import AdminPagination, { paginate } from './AdminPagination';
 import { useConfirm } from './ConfirmDialog';
 import { categoryIdFor } from './useAdminData';
 
@@ -28,8 +29,8 @@ function CategoryRow({ category, count, onRename, onDelete }) {
   };
 
   return (
-    <tr data-testid={`admin-category-${category.id}`}>
-      <td>
+    <tr data-testid={`admin-category-${category.id}`} className={editing ? 'is-editing' : undefined}>
+      <td className="cell-name">
         {editing ? (
           <form className="admin-inline-form" onSubmit={save}>
             <input
@@ -48,10 +49,11 @@ function CategoryRow({ category, count, onRename, onDelete }) {
           <span className="admin-cell-title">{category.name}</span>
         )}
       </td>
-      <td className="num">
+      <td className="cell-count num">
         {count > 0 ? <Link to={`/admin/productos?categoria=${category.id}`}>{count}</Link> : 0}
+        <span className="admin-mobile-only"> {count === 1 ? 'producto' : 'productos'}</span>
       </td>
-      <td>
+      <td className="cell-actions">
         {!editing && (
           <div className="table-actions">
             <button type="button" className="btn-secondary btn-mini" onClick={() => setEditing(true)}>
@@ -73,6 +75,7 @@ function CategoryRow({ category, count, onRename, onDelete }) {
 
 export default function AdminCategories() {
   const [dialog, confirm] = useConfirm();
+  const [page, setPage] = useState(1);
   const { categories, products, run } = useOutletContext();
   const [name, setName] = useState('');
   const [error, setError] = useState('');
@@ -122,6 +125,8 @@ export default function AdminCategories() {
     });
   };
 
+  const pageData = paginate(categories, page);
+
   return (
     <>
       {dialog}
@@ -148,8 +153,11 @@ export default function AdminCategories() {
       </section>
 
       <section className="admin-card" aria-label="Categorías">
-        <div className="table-wrap">
-          <table className="is-narrow">
+        {pageData.pages > 1 && (
+          <p className="admin-count">{categories.length} categorías · mostrando {pageData.from}–{pageData.to}</p>
+        )}
+        <div className="table-wrap is-stacked">
+          <table className="is-narrow admin-categories-table">
             <thead>
               <tr>
                 <th>Nombre</th>
@@ -158,7 +166,7 @@ export default function AdminCategories() {
               </tr>
             </thead>
             <tbody>
-              {categories.map((category) => (
+              {pageData.items.map((category) => (
                 <CategoryRow
                   key={category.id}
                   category={category}
@@ -170,6 +178,7 @@ export default function AdminCategories() {
             </tbody>
           </table>
         </div>
+        <AdminPagination current={pageData.current} pages={pageData.pages} onChange={setPage} label="Páginas de categorías" />
       </section>
     </>
   );

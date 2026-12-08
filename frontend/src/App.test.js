@@ -398,6 +398,30 @@ test('header highlights only the link of the current page', () => {
   expect(screen.getByTestId('nav-distributors-link')).toHaveAttribute('href', '/distribuidores');
 });
 
+test('mobile menu lists pages and categories and closes on Escape or after choosing', async () => {
+  getCategories.mockResolvedValue([{ id: 3, name: 'Baterías' }]);
+  renderWithRouter(<Navbar />, '/about');
+  const toggle = screen.getByTestId('nav-menu-toggle');
+
+  // Al tocar el botón el navegador le da el foco; aquí hay que dárselo a mano.
+  toggle.focus();
+  fireEvent.click(toggle);
+  const menu = screen.getByRole('dialog', { name: 'Menú' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(within(menu).getByRole('link', { name: 'Nosotros' })).toHaveAttribute('aria-current', 'page');
+  expect(await within(menu).findByRole('link', { name: 'Baterías' })).toHaveAttribute('href', '/catalog?category=3');
+  expect(within(menu).getByRole('link', { name: 'Crear cuenta' })).toHaveAttribute('href', '/register');
+  expect(within(menu).queryByRole('link', { name: 'Administración' })).not.toBeInTheDocument();
+
+  fireEvent.keyDown(menu, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(toggle).toHaveFocus();
+
+  fireEvent.click(toggle);
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Contacto' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
 test('distributors page sends logged-out visitors to log in', () => {
   render(
     <MemoryRouter initialEntries={['/distribuidores']}>

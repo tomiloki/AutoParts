@@ -168,11 +168,41 @@
     grid-column: 1 / -1;
   }
 
+  /* Cada producto en dos líneas junto a la foto: nombre arriba, cantidad y monto abajo. */
   .order-card .order-item {
-    grid-template-columns: 40px 1fr auto;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "thumb name name"
+      "thumb qty subtotal";
+    column-gap: var(--space-3);
+    row-gap: 0;
+  }
+
+  .order-card .thumb-small {
+    grid-area: thumb;
+  }
+
+  .order-card .item-name {
+    grid-area: name;
+  }
+
+  .order-card .item-qty {
+    grid-area: qty;
+    font-size: 0.82rem;
   }
 
   .order-card .item-subtotal {
-    grid-column: 2 / -1;
+    grid-area: subtotal;
+    font-size: 0.82rem;
+  }
+
+  /* El total en dos líneas fijas (etiqueta y monto) junto al botón. */
+  .order-card .order-total span {
+    display: block;
+    font-size: 0.8rem;
+  }
+
+  .order-card .order-total strong {
+    font-size: 0.98rem;
   }
 }

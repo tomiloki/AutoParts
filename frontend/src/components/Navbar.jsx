@@ -3,12 +3,15 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronDown, LogOut, Menu, Search, ShoppingCart, User } from 'lucide-react';
 
 import { useAuth } from '../context/authContext';
+import MobileMenu from './MobileMenu';
 import { getCartItems } from '../services/cartService';
 import { getCategories } from '../services/categoryService';
 import { CART_UPDATED_EVENT } from '../utils/cartEvents';
 import '../styles/navbar.css';
 
 const NAV_HIDE_FROM = 120;
+// Hasta este ancho la fila de navegación se cambia por el botón Menú (igual que en navbar.css).
+const MOBILE_MENU_QUERY = '(max-width: 760px)';
 const SCROLL_TOLERANCE = 8;
 
 // Qué enlace de la fila de navegación corresponde a la página actual.
@@ -37,12 +40,22 @@ export default function Navbar() {
   const [cartCount, setCartCount] = useState(0);
   const [catsOpen, setCatsOpen] = useState(false);
   const [navHidden, setNavHidden] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const dropdownRef = useRef(null);
   const headerRef = useRef(null);
   const navRef = useRef(null);
   const navigate = useNavigate();
   const location = useLocation();
   const activeKey = activeNavKey(location.pathname, location.search);
+  const isB2B = isLoggedIn && (role === 'distributor' || role === 'admin');
+  const pageLinks = [
+    { key: 'catalog', to: '/catalog', label: 'Catálogo' },
+    { key: 'offers', to: '/catalog?ofertas=1', label: 'Ofertas' },
+    ...(isB2B ? [] : [{ key: 'distributors', to: '/distribuidores', label: 'Distribuidores' }]),
+    { key: 'about', to: '/about', label: 'Nosotros' },
+    { key: 'contact', to: '/contact', label: 'Contacto' },
+    ...(isLoggedIn && role === 'admin' ? [{ key: 'admin', to: '/admin', label: 'Administración' }] : []),
+  ];
   const navLinkProps = (key) => ({
     className: `nav-link${activeKey === key ? ' is-active' : ''}`,
     'aria-current': activeKey === key ? 'page' : undefined,
@@ -73,6 +86,19 @@ export default function Navbar() {
   }, []);
 
   const hideNav = navHidden && !catsOpen;
+
+  // El menú del celular se cierra al cambiar de página y si la pantalla se agranda hasta mostrar la fila.
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    if (!menuOpen || !window.matchMedia) return undefined;
+    const query = window.matchMedia(MOBILE_MENU_QUERY);
+    const onChange = () => !query.matches && setMenuOpen(false);
+    query.addEventListener?.('change', onChange);
+    return () => query.removeEventListener?.('change', onChange);
+  }, [menuOpen]);
 
   // Publica la altura visible del header para los elementos sticky de cada página.
   useEffect(() => {
@@ -154,17 +180,28 @@ export default function Navbar() {
     setCatsOpen(false);
   };
 
-  const isB2B = isLoggedIn && (role === 'distributor' || role === 'admin');
-
   return (
     <>
       <header className="site-header" ref={headerRef}>
         <div className="header-main">
           <div className="page-shell header-main-inner">
-            <Link to="/" className="brand" aria-label="AutoParts inicio">
-              <span className="brand-mark" aria-hidden="true">AP</span>
-              <span className="brand-name">AutoParts</span>
-            </Link>
+            <div className="header-start">
+              <button
+                type="button"
+                className="menu-toggle"
+                onClick={() => setMenuOpen(true)}
+                aria-label="Abrir menú"
+                aria-expanded={menuOpen}
+                aria-controls="mobile-menu"
+                data-testid="nav-menu-toggle"
+              >
+                <Menu size={22} aria-hidden="true" />
+              </button>
+              <Link to="/" className="brand" aria-label="AutoParts inicio">
+                <span className="brand-mark" aria-hidden="true">AP</span>
+                <span className="brand-name">AutoParts</span>
+              </Link>
+            </div>
 
             <form className="header-search" onSubmit={handleSearch} role="search" aria-label="Buscar productos">
               <input
@@ -279,6 +316,16 @@ export default function Navbar() {
           </div>
         </div>
       </nav>
+
+      {menuOpen && (
+        <MobileMenu
+          links={pageLinks}
+          activeKey={activeKey}
+          categories={categories}
+          isLoggedIn={isLoggedIn}
+          onClose={() => setMenuOpen(false)}
+        />
+      )}
     </>
   );
 }

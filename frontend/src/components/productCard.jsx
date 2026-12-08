@@ -59,19 +59,22 @@ export default function ProductCard({ product }) {
         <p className="product-sku">SKU {product.sku}</p>
 
         <div className="product-card-footer">
-          <div>
+          {/* Sin oferta la línea queda vacía: así todas las tarjetas miden lo mismo. */}
+          <p className="product-price-before" aria-hidden={onSale ? undefined : 'true'}>
             {onSale && (
-              <p className="product-price-before">
+              <>
                 <span className="visually-hidden">Antes </span>
                 <s>${Math.round(product.regular_price).toLocaleString('es-CL')}</s>
-              </p>
+              </>
             )}
-            <p className={`product-price${onSale ? ' sale' : ''}`}>{formattedPrice}</p>
-            <p className="product-price-label">{priceLabel}</p>
-          </div>
-          <p className={`product-stock ${outOfStock ? 'out' : 'in'}`}>
-            {outOfStock ? 'Sin stock' : `${product.quantity} en stock`}
           </p>
+          <p className={`product-price${onSale ? ' sale' : ''}`}>{formattedPrice}</p>
+          <div className="product-card-meta">
+            <p className="product-price-label">{priceLabel}</p>
+            <p className={`product-stock ${outOfStock ? 'out' : 'in'}`}>
+              {outOfStock ? 'Sin stock' : `${product.quantity} en stock`}
+            </p>
+          </div>
         </div>
 
         <AddToCartButton

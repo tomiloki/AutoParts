@@ -58,14 +58,17 @@
 .auth-card .toggle-visibility {
   position: absolute;
   top: 50%;
-  right: var(--space-2);
+  right: 2px;
   transform: translateY(-50%);
   display: grid;
   place-items: center;
+  width: 40px;
+  height: 40px;
   border: none;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-3);
-  padding: var(--space-1);
+  padding: 0;
   cursor: pointer;
 }
 
@@ -170,6 +173,20 @@
 @media (max-width: 480px) {
   .auth-page {
     padding-block: var(--space-5);
+  }
+
+  /* Tres botones lado a lado no caben: van uno bajo el otro, con el rol a la izquierda y el usuario a la derecha. */
+  .demo-accounts-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .demo-account {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: 44px;
+    padding-inline: var(--space-3);
   }
 
   .auth-card {

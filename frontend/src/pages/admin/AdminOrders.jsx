@@ -109,8 +109,8 @@ function OrdersPanel({ params, setFilter, page, goToPage }) {
       <ResultsInfo data={data} page={page} noun="pedidos" />
       {error && <p className="admin-form-error" role="alert">{error}</p>}
 
-      <div className={`table-wrap${loading && data ? ' is-refreshing' : ''}`} aria-busy={loading}>
-        <table>
+      <div className={`table-wrap is-stacked${loading && data ? ' is-refreshing' : ''}`} aria-busy={loading}>
+        <table className="admin-orders-table">
           <thead>
             <tr>
               <th>Pedido</th>
@@ -131,17 +131,23 @@ function OrdersPanel({ params, setFilter, page, goToPage }) {
             )}
             {orders.map((order) => (
               <tr key={order.id} data-testid={`admin-order-${order.id}`}>
-                <td>
+                <td className="cell-id">
                   <Link to={`/admin/pedidos/${order.id}`} state={{ from: location.search }} className="admin-order-link">
                     #{order.id}
                   </Link>
                 </td>
-                <td className="admin-nowrap">{formatDateTime(order.created_at)}</td>
-                <td><CustomerCell customer={order.customer} segment={order.segment} /></td>
-                <td className="num">{order.units}</td>
-                <td className="num">{formatCLP(order.total)}</td>
-                <td><OrderStatus status={order.status} /></td>
-                <td><PaymentStatus status={order.payment_status} /></td>
+                <td className="cell-date admin-nowrap">{formatDateTime(order.created_at)}</td>
+                <td className="cell-customer"><CustomerCell customer={order.customer} segment={order.segment} /></td>
+                <td className="cell-units num">
+                  {order.units}
+                  <span className="admin-mobile-only"> {order.units === 1 ? 'unidad' : 'unidades'}</span>
+                </td>
+                <td className="cell-total num">{formatCLP(order.total)}</td>
+                <td className="cell-status"><OrderStatus status={order.status} /></td>
+                <td className="cell-payment">
+                  <span className="admin-mobile-only admin-cell-label">Pago </span>
+                  <PaymentStatus status={order.payment_status} />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -184,8 +190,8 @@ function PaymentsPanel({ params, setFilter, page, goToPage }) {
       <ResultsInfo data={data} page={page} noun="pagos" />
       {error && <p className="admin-form-error" role="alert">{error}</p>}
 
-      <div className={`table-wrap${loading && data ? ' is-refreshing' : ''}`} aria-busy={loading}>
-        <table>
+      <div className={`table-wrap is-stacked${loading && data ? ' is-refreshing' : ''}`} aria-busy={loading}>
+        <table className="admin-payments-table">
           <thead>
             <tr>
               <th>Pedido</th>
@@ -205,17 +211,20 @@ function PaymentsPanel({ params, setFilter, page, goToPage }) {
             )}
             {payments.map((payment) => (
               <tr key={payment.id} data-testid={`admin-payment-${payment.id}`}>
-                <td>
+                <td className="cell-id">
                   <Link to={`/admin/pedidos/${payment.order_id}`} state={{ from: location.search }} className="admin-order-link">
                     #{payment.order_id}
                   </Link>
                   <span className="admin-cell-meta">{formatDateTime(payment.order_created_at)}</span>
                 </td>
-                <td><CustomerCell customer={payment.customer} /></td>
-                <td className="num">{formatCLP(payment.amount)}</td>
-                <td>{payment.method === 'webpay' ? 'Webpay' : payment.method}</td>
-                <td><PaymentStatus status={payment.status} /></td>
-                <td className="admin-nowrap">{payment.paid_at ? formatDateTime(payment.paid_at) : <span className="admin-muted">-</span>}</td>
+                <td className="cell-customer"><CustomerCell customer={payment.customer} /></td>
+                <td className="cell-total num">{formatCLP(payment.amount)}</td>
+                <td className="cell-method">{payment.method === 'webpay' ? 'Webpay' : payment.method}</td>
+                <td className="cell-status"><PaymentStatus status={payment.status} /></td>
+                <td className="cell-paid admin-nowrap">
+                  <span className="admin-mobile-only admin-cell-label">Pagado el </span>
+                  {payment.paid_at ? formatDateTime(payment.paid_at) : <span className="admin-muted">-</span>}
+                </td>
               </tr>
             ))}
           </tbody>

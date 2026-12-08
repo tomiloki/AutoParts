@@ -388,7 +388,7 @@ class AdminProductViewSet(viewsets.ModelViewSet):
 
 
 class AdminPagination(PageNumberPagination):
-    page_size = 20
+    page_size = 10
 
 
 def _parse_date(value, field):

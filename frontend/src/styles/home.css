@@ -55,6 +55,8 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+  padding-block: 0.7rem;
+  margin-block: -0.7rem;
   color: #fff;
   font-weight: 600;
   font-size: 0.93rem;
@@ -170,6 +172,50 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
+/* Puntos de los carruseles */
+.carousel-dots {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+
+.carousel-dot {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.carousel-dot::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.carousel-dot.is-active::before {
+  width: 20px;
+  background: var(--accent);
+}
+
+.carousel-dot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carousel-dot::before {
+    transition: none;
+  }
+}
+
 /* Marcas */
 .brand-grid {
   display: grid;
@@ -275,12 +321,17 @@
 }
 
 /* Franja de servicios bajo el banner */
+.home-promos-block {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: calc(var(--space-4) - var(--space-6));
+}
+
 .home-promos {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-4);
-  margin-top: calc(var(--space-4) - var(--space-6));
-  margin-bottom: 0;
+  margin-block: 0;
   padding: 0;
   list-style: none;
 }
@@ -391,17 +442,31 @@
   font-weight: 700;
 }
 
+/* Carrusel: en pantallas angostas las promos se deslizan de a una y los puntos dicen cuál se ve. */
 @media (max-width: 1100px) {
   .home-promos {
+    position: relative;
     display: flex;
     overflow-x: auto;
+    overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
-    padding-bottom: var(--space-2);
+    scrollbar-width: none;
+  }
+
+  .home-promos::-webkit-scrollbar {
+    display: none;
   }
 
   .home-promos li {
-    flex: 0 0 min(380px, 88%);
+    flex: 0 0 calc((100% - var(--space-4)) / 2);
     scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+}
+
+@media (max-width: 760px) {
+  .home-promos li {
+    flex-basis: 100%;
   }
 }
 
@@ -423,7 +488,9 @@
   .product-grid.featured-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
 
+@media (min-width: 761px) and (max-width: 1100px) {
   .product-grid.featured-grid > :nth-child(n + 4) {
     display: none;
   }
@@ -450,25 +517,84 @@
 
 
 
+  /* Categorías, marcas y destacados se deslizan hacia el lado y siempre frenan en una página completa.
+     position: relative deja dentro de la fila lo que va posicionado en sus tarjetas (por ejemplo los
+     textos ocultos para lectores de pantalla); si no, ensanchan la página aunque la fila los recorte. */
   .category-grid,
+  .brand-grid,
+  .product-grid.featured-grid {
+    position: relative;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .category-grid::-webkit-scrollbar,
+  .brand-grid::-webkit-scrollbar,
+  .product-grid.featured-grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Marcas: dos filas de tres logos por página. */
   .brand-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-template-rows: repeat(2, auto);
+    grid-auto-columns: calc((100% - 2 * var(--space-3)) / 3);
+  }
+
+  .brand-grid > li {
+    order: var(--mobile-order);
+  }
+
+  .brand-grid > li:nth-child(6n + 1) {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+
+  /* Destacados: una sola fila, de a dos productos por página. */
+  .product-grid.featured-grid {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: calc((100% - var(--space-3)) / 2);
+    gap: var(--space-3);
+  }
+
+  .product-grid.featured-grid > :nth-child(2n + 1) {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+
+  /* Categorías en dos filas que se deslizan; siempre frenan mostrando dos columnas completas. */
+  .category-grid {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-template-rows: repeat(2, auto);
+    grid-auto-columns: calc((100% - var(--space-3)) / 2);
+  }
+
+  .category-grid > li {
+    order: var(--mobile-order);
+  }
+
+  .category-grid > li:nth-child(4n + 1) {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+
+  .category-tile-media {
+    aspect-ratio: 16 / 10;
+  }
+
+  .home-section:has(.carousel-dots) {
+    gap: var(--space-3);
   }
 
   .b2b-strip {
     flex-direction: column;
     align-items: flex-start;
     padding: var(--space-5);
-  }
-}
-
-@media (max-width: 640px) {
-  .product-grid.featured-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .product-grid.featured-grid > :nth-child(n + 3) {
-    display: none;
   }
 }
 
