@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .models import CartItem, Category, Order, OrderItem, Payment, Product, User
+from .models import CartItem, Category, HomePromo, Order, OrderItem, Payment, Product, User
 from .permissions import IsAdminRole
 from .services import expire_stale_orders, has_b2b_pricing, unit_price_for
 from .throttling import SpanishThrottleMixin
@@ -19,6 +19,8 @@ from .serializers import (
     CartItemSerializer,
     CategorySerializer,
     CustomTokenObtainPairSerializer,
+    HomePromoAdminSerializer,
+    HomePromoSerializer,
     OrderAdminSerializer,
     OrderSerializer,
     PaymentAdminSerializer,
@@ -280,6 +282,24 @@ class AdminCategoryViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return super().destroy(request, *args, **kwargs)
+
+
+class HomePromoListView(generics.ListAPIView):
+    """Promociones activas de la portada, en orden. La portada muestra las tres primeras."""
+
+    serializer_class = HomePromoSerializer
+    permission_classes = [AllowAny]
+    pagination_class = None
+
+    def get_queryset(self):
+        return HomePromo.objects.filter(is_active=True).select_related("product__category")
+
+
+class AdminHomePromoViewSet(viewsets.ModelViewSet):
+    queryset = HomePromo.objects.select_related("product").all()
+    serializer_class = HomePromoAdminSerializer
+    permission_classes = [IsAuthenticated, IsAdminRole]
+    pagination_class = None
 
 
 class AdminProductViewSet(viewsets.ModelViewSet):

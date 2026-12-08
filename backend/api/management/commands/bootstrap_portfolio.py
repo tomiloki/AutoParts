@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.core.files.storage import default_storage
 from django.core.management import BaseCommand, call_command
 
-from api.models import Category, Product
+from api.models import Category, HomePromo, Product
 
 
 class Command(BaseCommand):
@@ -36,6 +36,7 @@ class Command(BaseCommand):
 
         self._ensure_demo_product()
         self._ensure_demo_offers()
+        self._ensure_home_promos()
         self._clear_missing_images()
         self._rebalance_catalog_stock(force_all=options["reset_stock"])
         self._ensure_demo_users(force_passwords=options["force_passwords"])
@@ -172,6 +173,43 @@ class Command(BaseCommand):
         for sku, sale_price in self.DEMO_OFFERS.items():
             applied += Product.objects.filter(sku=sku, price__gt=sale_price).update(sale_price=sale_price)
         self.stdout.write(f"Ofertas demo aplicadas: {applied}")
+
+    def _ensure_home_promos(self):
+        """Tres promociones de ejemplo para la portada. No pisa las que ya edito el admin."""
+        if HomePromo.objects.exists():
+            self.stdout.write("Promociones de portada omitidas: ya existen.")
+            return
+        promos = [
+            {
+                "kind": HomePromo.KIND_OFFER,
+                "title": "Kit de frenos delanteros",
+                "text": "Pastillas y discos para autos compactos, listos para instalar.",
+                "cta_label": "Ver oferta",
+                "product": Product.objects.filter(sku="PORT-DEMO-001").first(),
+                "link": "/catalog?ofertas=1",
+                "image": "/categorias/pastillas-de-freno.jpg",
+            },
+            {
+                "kind": HomePromo.KIND_BRAND,
+                "title": "Todo Bosch en un solo lugar",
+                "text": "Filtros, frenos, baterías, bujías, alternadores y sensores de la marca alemana.",
+                "cta_label": "Ver productos Bosch",
+                "link": "/catalog?q=Bosch",
+                "image": "/categorias/filtros-de-aceite.jpg",
+            },
+            {
+                "kind": HomePromo.KIND_CLEARANCE,
+                "title": "Kit de emergencia Michelin",
+                "text": "14 piezas con cables de arranque, linterna y botiquín para el viaje.",
+                "cta_label": "Aprovechar",
+                "product": Product.objects.filter(sku="AP-00079").first(),
+                "link": "/catalog?q=Michelin",
+                "image": "/categorias/kits-de-emergencia.jpg",
+            },
+        ]
+        for position, data in enumerate(promos, start=1):
+            HomePromo.objects.create(position=position, **data)
+        self.stdout.write(f"Promociones de portada creadas: {len(promos)}")
 
     def _rebalance_catalog_stock(self, force_all: bool = False):
         products_to_restock = Product.objects.all() if force_all else Product.objects.filter(quantity__lte=0)

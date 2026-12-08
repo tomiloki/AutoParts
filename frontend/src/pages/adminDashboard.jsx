@@ -8,6 +8,7 @@ import {
   PaymentsTable,
   ProductForm,
   ProductTable,
+  PromoManager,
   UsersTable,
 } from './admin/AdminDashboardSections';
 import { useAdminDashboard } from './admin/useAdminDashboard';
@@ -18,6 +19,7 @@ export default function AdminDashboard() {
     categories,
     categoryName,
     editingProductId,
+    editingPromoId,
     error,
     handlers,
     loading,
@@ -26,6 +28,9 @@ export default function AdminDashboard() {
     payments,
     productForm,
     products,
+    promoError,
+    promoForm,
+    promos,
     summaryCards,
     users,
   } = useAdminDashboard();
@@ -76,6 +81,19 @@ export default function AdminDashboard() {
         onDeleteProduct={handlers.handleDeleteProduct}
         onEditProduct={handlers.startEditProduct}
         products={products}
+      />
+      <PromoManager
+        editingPromoId={editingPromoId}
+        error={promoError}
+        form={promoForm}
+        onCancel={handlers.resetPromoForm}
+        onChange={handlers.setPromoForm}
+        onDelete={handlers.handleDeletePromo}
+        onEdit={handlers.startEditPromo}
+        onSubmit={handlers.handleSavePromo}
+        onToggle={handlers.handleTogglePromo}
+        products={products}
+        promos={promos}
       />
       <OrdersTable onStatusChange={handlers.handleOrderStatus} orders={orders} />
       <PaymentsTable onStatusChange={handlers.handlePaymentStatus} payments={payments} />

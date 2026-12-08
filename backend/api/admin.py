@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import CartItem, Category, Order, OrderItem, Payment, Product, User
+from .models import CartItem, Category, HomePromo, Order, OrderItem, Payment, Product, User
 
 
 @admin.register(Category)
@@ -46,3 +46,10 @@ class PaymentAdmin(admin.ModelAdmin):
 class CartItemAdmin(admin.ModelAdmin):
     list_display = ("id", "user", "product", "quantity", "added_at")
     list_filter = ("added_at",)
+
+
+@admin.register(HomePromo)
+class HomePromoAdmin(admin.ModelAdmin):
+    list_display = ("id", "position", "kind", "title", "product", "is_active")
+    list_filter = ("kind", "is_active")
+    raw_id_fields = ("product",)

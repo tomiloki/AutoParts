@@ -4,6 +4,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 
 from .views import (
     AdminCategoryViewSet,
+    AdminHomePromoViewSet,
     AdminMetricsView,
     AdminOrderViewSet,
     AdminPaymentViewSet,
@@ -16,6 +17,7 @@ from .views import (
     CreateOrderView,
     CustomTokenObtainPairView,
     HealthCheckView,
+    HomePromoListView,
     OrderDetailView,
     PaymentView,
     ProductViewSet,
@@ -32,6 +34,7 @@ router.register(r"admin/products", AdminProductViewSet, basename="admin-products
 router.register(r"admin/orders", AdminOrderViewSet, basename="admin-orders")
 router.register(r"admin/payments", AdminPaymentViewSet, basename="admin-payments")
 router.register(r"admin/users", AdminUserViewSet, basename="admin-users")
+router.register(r"admin/home-promos", AdminHomePromoViewSet, basename="admin-home-promos")
 
 urlpatterns = [
     path("", include(router.urls)),
@@ -56,6 +59,7 @@ urlpatterns = [
     path("webpay/commit/", WebpayCommitView.as_view(), name="webpay-commit"),
 
     path("categories/", CategoryListAPIView.as_view(), name="category-list"),
+    path("home-promos/", HomePromoListView.as_view(), name="home-promos"),
     path("users/me/", UserProfileView.as_view(), name="user-profile"),
     path("admin/metrics/", AdminMetricsView.as_view(), name="admin-metrics"),
 ]

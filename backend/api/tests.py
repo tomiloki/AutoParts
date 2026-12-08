@@ -17,7 +17,7 @@ from requests.exceptions import RequestException
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import CartItem, Category, Order, OrderItem, Payment, Product, User
+from .models import CartItem, Category, HomePromo, Order, OrderItem, Payment, Product, User
 from .services import compute_total_with_tax, expire_stale_orders
 
 
@@ -270,6 +270,67 @@ class EcommerceApiTests(APITestCase):
         self.assertEqual(cleared.status_code, status.HTTP_200_OK)
         self.product.refresh_from_db()
         self.assertIsNone(self.product.sale_price)
+
+    def test_home_promos_lists_active_promos_in_order_with_product_price(self):
+        self.product.sale_price = Decimal("8000")
+        self.product.save()
+        HomePromo.objects.create(kind="marca", title="Todo ACME", link="/catalog?q=ACME", position=2)
+        HomePromo.objects.create(kind="oferta", title="Disco en oferta", product=self.product, position=1)
+        HomePromo.objects.create(kind="novedad", title="Oculta", link="/catalog", position=0, is_active=False)
+
+        response = self.client.get("/api/home-promos/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual([promo["title"] for promo in response.data], ["Disco en oferta", "Todo ACME"])
+        offer = response.data[0]
+        self.assertEqual(offer["kind_label"], "Oferta")
+        self.assertEqual(offer["product"]["effective_price"], 8000.0)
+        self.assertEqual(offer["product"]["regular_price"], 10000.0)
+        self.assertNotIn("internal_code", offer["product"])
+        self.assertIsNone(response.data[1]["product"])
+
+    def test_admin_home_promos_require_admin_and_a_valid_target(self):
+        url = "/api/admin/home-promos/"
+        self.authenticate("customer1")
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.credentials()
+        self.authenticate("admin1")
+        no_target = self.client.post(url, {"kind": "marca", "title": "Sin destino"}, format="json")
+        self.assertEqual(no_target.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("link", no_target.data)
+
+        external = self.client.post(
+            url, {"kind": "marca", "title": "Externa", "link": "https://example.com"}, format="json"
+        )
+        self.assertEqual(external.status_code, status.HTTP_400_BAD_REQUEST)
+
+        bad_image = self.client.post(
+            url,
+            {"kind": "marca", "title": "Foto rara", "link": "/catalog", "image": "/media/x.png"},
+            format="json",
+        )
+        self.assertEqual(bad_image.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("image", bad_image.data)
+
+        created = self.client.post(
+            url,
+            {
+                "kind": "oferta",
+                "title": "Disco en oferta",
+                "product_id": self.product.id,
+                "image": "/categorias/discos-de-freno.jpg",
+                "position": 1,
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(created.data["product"]["sku"], "SKU-001")
+
+        promo_url = f"{url}{created.data['id']}/"
+        toggled = self.client.patch(promo_url, {"is_active": False}, format="json")
+        self.assertEqual(toggled.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.get("/api/home-promos/").data, [])
+        self.assertEqual(self.client.delete(promo_url).status_code, status.HTTP_204_NO_CONTENT)
 
     def test_register_as_distributor_creates_pending_request(self):
         response = self.client.post(

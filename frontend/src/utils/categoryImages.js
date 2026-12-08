@@ -1,5 +1,5 @@
 // Fotos referenciales por categoría (frontend/public/categorias). Créditos en docs/CREDITOS-IMAGENES.md.
-const CATEGORY_IMAGES = new Set([
+export const CATEGORY_IMAGE_SLUGS = [
   'alarmas',
   'alternadores',
   'amortiguadores',
@@ -16,7 +16,9 @@ const CATEGORY_IMAGES = new Set([
   'pastillas-de-freno',
   'rotulas',
   'sensores-y-fusibles',
-]);
+];
+
+const CATEGORY_IMAGES = new Set(CATEGORY_IMAGE_SLUGS);
 
 export function slugify(text) {
   return String(text)

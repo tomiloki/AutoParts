@@ -96,6 +96,59 @@ class Product(models.Model):
         return int((self.price - self.sale_price) * 100 / self.price)
 
 
+class HomePromo(models.Model):
+    """Tarjeta promocional bajo el banner de la portada, editable desde el backoffice."""
+
+    KIND_OFFER = "oferta"
+    KIND_BRAND = "marca"
+    KIND_CLEARANCE = "liquidacion"
+    KIND_NEW = "novedad"
+    KIND_SEASON = "temporada"
+    KIND_CHOICES = (
+        (KIND_OFFER, "Oferta"),
+        (KIND_BRAND, "Marca destacada"),
+        (KIND_CLEARANCE, "Liquidación"),
+        (KIND_NEW, "Novedad"),
+        (KIND_SEASON, "Temporada"),
+    )
+
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES, default=KIND_OFFER, verbose_name=_("Tipo"))
+    title = models.CharField(max_length=80, verbose_name=_("Titulo"))
+    text = models.CharField(max_length=160, blank=True, verbose_name=_("Texto"))
+    cta_label = models.CharField(max_length=40, default="Ver productos", verbose_name=_("Texto del boton"))
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="home_promos",
+        verbose_name=_("Producto"),
+        help_text=_("Opcional. Si se indica, la tarjeta muestra su precio y enlaza a su ficha."),
+    )
+    link = models.CharField(
+        max_length=200,
+        blank=True,
+        verbose_name=_("Enlace"),
+        help_text=_("Ruta interna, por ejemplo /catalog?q=Bosch. Se usa si no hay producto o si se agoto."),
+    )
+    image = models.CharField(
+        max_length=120,
+        blank=True,
+        verbose_name=_("Foto"),
+        help_text=_("Foto de categoria, por ejemplo /categorias/baterias.jpg. Vacia: la del producto."),
+    )
+    position = models.PositiveSmallIntegerField(default=0, verbose_name=_("Orden"))
+    is_active = models.BooleanField(default=True, verbose_name=_("Activa"))
+
+    class Meta:
+        verbose_name = _("Promocion de portada")
+        verbose_name_plural = _("Promociones de portada")
+        ordering = ["position", "id"]
+
+    def __str__(self):
+        return f"{self.get_kind_display()}: {self.title}"
+
+
 class User(AbstractUser):
     ROLE_CHOICES = (
         ("customer", _("Cliente Final")),

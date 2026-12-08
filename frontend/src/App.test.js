@@ -9,7 +9,8 @@ import ProductCard from './components/productCard';
 import Cart from './pages/cart';
 import Home from './pages/home';
 import Catalog from './pages/catalog';
-import { UsersTable } from './pages/admin/AdminDashboardSections';
+import { PromoManager, UsersTable } from './pages/admin/AdminDashboardSections';
+import { INITIAL_PROMO_FORM } from './pages/admin/useAdminDashboard';
 import Login from './pages/login';
 import Register from './pages/register';
 import ProductImage from './components/ProductImage';
@@ -17,6 +18,7 @@ import * as authContext from './context/authContext';
 import { addToCart, getCartItems } from './services/cartService';
 import { getCategories } from './services/categoryService';
 import { getProducts } from './services/productService';
+import { getHomePromos } from './services/promoService';
 import { commitWebpay } from './services/paymentService';
 
 jest.mock('./services/categoryService', () => ({
@@ -25,6 +27,10 @@ jest.mock('./services/categoryService', () => ({
 
 jest.mock('./services/productService', () => ({
   getProducts: jest.fn(),
+}));
+
+jest.mock('./services/promoService', () => ({
+  getHomePromos: jest.fn(),
 }));
 
 jest.mock('./services/paymentService', () => ({
@@ -76,6 +82,7 @@ beforeEach(() => {
   });
   getCategories.mockResolvedValue([{ id: 1, name: 'Filtros' }]);
   getProducts.mockResolvedValue({ results: [sampleProduct] });
+  getHomePromos.mockResolvedValue([]);
 });
 
 test('protected admin route redirects unauthenticated users to login', async () => {
@@ -205,6 +212,53 @@ test('users table lets the admin approve or reject distributor requests', () => 
   expect(onRejectDistributor).toHaveBeenCalledWith(7);
 });
 
+test('promo manager shows which promos reach the home page and edits them', () => {
+  const onEdit = jest.fn();
+  const onToggle = jest.fn();
+  const onSubmit = jest.fn((event) => event.preventDefault());
+  const promo = (id, extra) => ({
+    id, kind: 'marca', kind_label: 'Marca destacada', title: `Promo ${id}`, text: '', cta_label: 'Ver',
+    link: '/catalog', image: '', product: null, position: id, is_active: true, ...extra,
+  });
+  const promos = [
+    promo(1, { product: { id: 81, sku: 'PORT-DEMO-001', name: 'Kit de frenos' }, link: '' }),
+    promo(2),
+    promo(3, { is_active: false }),
+    promo(4),
+    promo(5),
+  ];
+
+  render(
+    <PromoManager
+      editingPromoId={null}
+      error="Indica un producto o un enlace."
+      form={INITIAL_PROMO_FORM}
+      onCancel={jest.fn()}
+      onChange={jest.fn()}
+      onDelete={jest.fn()}
+      onEdit={onEdit}
+      onSubmit={onSubmit}
+      onToggle={onToggle}
+      products={[{ id: 81, sku: 'PORT-DEMO-001', name: 'Kit de frenos' }]}
+      promos={promos}
+    />
+  );
+
+  const rows = screen.getAllByRole('row').slice(1);
+  expect(rows.map((row) => row.cells[4].textContent)).toEqual([
+    'En portada', 'En portada', 'Pausada', 'En portada', 'Activa, sin espacio',
+  ]);
+  expect(rows[0]).toHaveTextContent('Kit de frenos (PORT-DEMO-001)');
+  expect(screen.getByRole('alert')).toHaveTextContent('Indica un producto o un enlace.');
+
+  fireEvent.click(within(rows[2]).getByRole('button', { name: 'Activar' }));
+  expect(onToggle).toHaveBeenCalledWith(promos[2]);
+  fireEvent.click(within(rows[1]).getByRole('button', { name: 'Editar' }));
+  expect(onEdit).toHaveBeenCalledWith(promos[1]);
+  fireEvent.click(screen.getByRole('button', { name: 'Crear promoción' }));
+  expect(onSubmit).toHaveBeenCalled();
+});
+
 test('checkout explains the refund when stock ran out after payment', async () => {
   commitWebpay.mockRejectedValue({
     response: {
@@ -300,35 +354,41 @@ test('home links each category to the filtered catalog and shows featured produc
   expect(screen.getByTestId('home-distributor-cta')).toBeInTheDocument();
 });
 
-test('home promos show the live offer price and link to the product or the brand', async () => {
+test('home promos come from the backoffice with the live product price', async () => {
   const kit = {
     ...sampleProduct,
     id: 11,
-    sku: 'PORT-DEMO-001',
     name: 'Kit de frenos delanteros (pastillas y discos)',
-    price: 99990,
-    sale_price: 84990,
+    category: { id: 5, name: 'Pastillas de freno' },
     effective_price: 84990,
     regular_price: 99990,
     on_sale: true,
     discount_percent: 15,
   };
-  getProducts.mockImplementation((params = {}) => Promise.resolve({
-    results: params.on_sale ? [kit] : [sampleProduct, kit],
-  }));
+  const soldOut = { ...sampleProduct, id: 12, name: 'Kit agotado', quantity: 0 };
+  getProducts.mockResolvedValue({ results: [sampleProduct, kit] });
+  getHomePromos.mockResolvedValue([
+    { id: 1, kind_label: 'Oferta', title: 'Kit de frenos', text: '', cta_label: 'Ver oferta', link: '', image: '', product: kit },
+    { id: 2, kind_label: 'Marca destacada', title: 'Todo Bosch', text: 'Filtros y frenos', cta_label: 'Ver Bosch', link: '/catalog?q=Bosch', image: '/categorias/filtros-de-aceite.jpg', product: null },
+    { id: 3, kind_label: 'Liquidación', title: 'Kit agotado', text: '', cta_label: 'Ver', link: '/catalog?q=kit', image: '', product: soldOut },
+    { id: 4, kind_label: 'Novedad', title: 'Cuarta promo', text: '', cta_label: 'Ver', link: '/catalog', image: '', product: null },
+  ]);
 
   renderWithRouter(<Home />);
 
-  const offerPromo = screen.getByTestId('home-promo-oferta-kit-frenos');
-  await waitFor(() => expect(offerPromo).toHaveAttribute('href', '/product/11'));
+  const offerPromo = await screen.findByTestId('home-promo-1');
+  expect(offerPromo).toHaveAttribute('href', '/product/11');
+  expect(within(offerPromo).getByText('Oferta')).toBeInTheDocument();
   expect(within(offerPromo).getByText('$99.990')).toBeInTheDocument();
   expect(within(offerPromo).getByText('$84.990')).toBeInTheDocument();
   expect(within(offerPromo).getByText('-15%')).toBeInTheDocument();
-  expect(screen.getByTestId('home-promo-marca-bosch')).toHaveAttribute('href', '/catalog?q=Bosch');
-  // Sin oferta vigente, la liquidación enlaza a su búsqueda y no inventa un precio.
-  const clearance = screen.getByTestId('home-promo-liquidacion-kit-emergencia');
-  expect(clearance).toHaveAttribute('href', '/catalog?q=Michelin');
-  expect(within(clearance).queryByText(/\$/)).not.toBeInTheDocument();
+  expect(screen.getByTestId('home-promo-2')).toHaveAttribute('href', '/catalog?q=Bosch');
+  // Producto agotado: enlaza al respaldo y no muestra precio.
+  const soldOutPromo = screen.getByTestId('home-promo-3');
+  expect(soldOutPromo).toHaveAttribute('href', '/catalog?q=kit');
+  expect(within(soldOutPromo).queryByText(/\$/)).not.toBeInTheDocument();
+  // Solo hay tres espacios.
+  expect(screen.queryByTestId('home-promo-4')).not.toBeInTheDocument();
   // El producto promocionado no se repite en destacados.
   expect(await screen.findByText('Filtro premium')).toBeInTheDocument();
   expect(screen.queryByText(kit.name)).not.toBeInTheDocument();

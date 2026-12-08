@@ -31,6 +31,13 @@
 - `GET /api/catalog/`
   - alias de listado de catálogo
 
+## Portada
+- `GET /api/home-promos/`
+  - promociones activas en orden (`position`); la portada usa las tres primeras
+  - cada una trae `kind`, `kind_label`, `title`, `text`, `cta_label`, `link`, `image` y `product` (con el precio de su canal, o `null`)
+- `GET/POST /api/admin/home-promos/`, `PATCH/DELETE /api/admin/home-promos/{id}/` (solo admin)
+  - exige `product_id` o `link`; `link` debe ser una ruta interna (`/catalog?q=Bosch`) e `image` una foto de `/categorias/`
+
 ## Carrito
 - `GET /api/cart/`
 - `POST /api/cart/` (`product_id`, `quantity`)

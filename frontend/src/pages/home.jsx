@@ -1,12 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 
 import ProductCard from '../components/productCard';
-import HOME_PROMOS from '../data/homePromos';
 import { useAuth } from '../context/authContext';
 import { getCategories } from '../services/categoryService';
 import { getProducts } from '../services/productService';
+import { getHomePromos } from '../services/promoService';
 import { categoryImageFor } from '../utils/categoryImages';
 import { PRODUCT_PLACEHOLDER } from '../components/ProductImage';
 import '../styles/catalog.css';
@@ -16,27 +16,32 @@ const FEATURED_COUNT = 5;
 
 const formatCLP = (value) => `$${Math.round(value).toLocaleString('es-CL')}`;
 
-function PromoCard({ promo, product }) {
+// Hay tres espacios bajo el banner; el admin decide qué va en cada uno desde el backoffice.
+const PROMO_SLOTS = 3;
+
+function PromoCard({ promo }) {
+  const product = promo.product && promo.product.quantity > 0 ? promo.product : null;
+  const to = product ? `/product/${product.id}` : promo.link || '/catalog';
+  const image = promo.image || categoryImageFor(promo.product?.category?.name) || PRODUCT_PLACEHOLDER;
   const onSale = Boolean(product?.on_sale);
-  const to = product ? `/product/${product.id}` : promo.to;
   return (
     <Link to={to} className="home-promo" data-testid={`home-promo-${promo.id}`}>
       <span className="home-promo-copy">
-        <span className="home-promo-kicker">{promo.kicker}</span>
+        <span className="home-promo-kicker">{promo.kind_label}</span>
         <span className="home-promo-title">{promo.title}</span>
-        <span className="home-promo-text">{promo.text}</span>
-        {onSale && (
+        {promo.text && <span className="home-promo-text">{promo.text}</span>}
+        {product && (
           <span className="home-promo-price">
-            <s>{formatCLP(product.regular_price)}</s>
+            {onSale && <s>{formatCLP(product.regular_price)}</s>}
             <strong>{formatCLP(product.effective_price)}</strong>
           </span>
         )}
         <span className="home-promo-cta">
-          {promo.cta} <ArrowRight size={15} aria-hidden="true" />
+          {promo.cta_label} <ArrowRight size={15} aria-hidden="true" />
         </span>
       </span>
       <span className="home-promo-media" aria-hidden="true">
-        <img src={promo.image} alt="" loading="lazy" width="320" height="240" />
+        <img src={image} alt="" loading="lazy" width="320" height="240" />
         {onSale && <span className="home-promo-badge">-{product.discount_percent}%</span>}
       </span>
     </Link>
@@ -44,10 +49,9 @@ function PromoCard({ promo, product }) {
 }
 
 // Prefiere productos con stock de categorías distintas para que la portada no repita lo mismo.
-function pickFeatured(products) {
-  // Los productos que ya están en las promociones de arriba no se repiten aquí.
-  const promoted = new Set(HOME_PROMOS.map((promo) => promo.sku).filter(Boolean));
-  const inStock = products.filter((product) => product.quantity > 0 && !promoted.has(product.sku));
+// Los productos que ya están en las promociones de arriba no se repiten aquí.
+function pickFeatured(products, promotedIds) {
+  const inStock = products.filter((product) => product.quantity > 0 && !promotedIds.has(product.id));
   const seen = new Set();
   const varied = inStock.filter((product) => {
     const key = product.category?.id;
@@ -67,8 +71,9 @@ export default function Home() {
   const { isLoggedIn, role } = useAuth();
   const isDistributor = isLoggedIn && (role === 'distributor' || role === 'admin');
   const [categories, setCategories] = useState([]);
-  const [featured, setFeatured] = useState([]);
-  const [promoProducts, setPromoProducts] = useState({});
+  const [latestProducts, setLatestProducts] = useState([]);
+  const [promos, setPromos] = useState([]);
+  const [loadingPromos, setLoadingPromos] = useState(true);
   const [loadingProducts, setLoadingProducts] = useState(true);
 
   useEffect(() => {
@@ -79,26 +84,23 @@ export default function Home() {
     getProducts({ page: 1 })
       .then((data) => {
         if (!mounted) return;
-        const results = data.results ?? data;
-        setFeatured(pickFeatured(results));
+        setLatestProducts(data.results ?? data);
       })
-      .catch(() => mounted && setFeatured([]))
+      .catch(() => mounted && setLatestProducts([]))
       .finally(() => mounted && setLoadingProducts(false));
-    // Precio vigente de los productos que aparecen en las promociones.
-    getProducts({ on_sale: 1, page: 1 })
-      .then((data) => {
-        if (!mounted) return;
-        const bySku = {};
-        (data.results ?? data).forEach((product) => {
-          if (product.quantity > 0) bySku[product.sku] = product;
-        });
-        setPromoProducts(bySku);
-      })
-      .catch(() => mounted && setPromoProducts({}));
+    getHomePromos()
+      .then((data) => mounted && setPromos(data.slice(0, PROMO_SLOTS)))
+      .catch(() => mounted && setPromos([]))
+      .finally(() => mounted && setLoadingPromos(false));
     return () => {
       mounted = false;
     };
   }, []);
+
+  const featured = useMemo(() => {
+    const promotedIds = new Set(promos.map((promo) => promo.product?.id).filter(Boolean));
+    return pickFeatured(latestProducts, promotedIds);
+  }, [latestProducts, promos]);
 
   return (
     <main className="home-page fade-in-up">
@@ -125,13 +127,21 @@ export default function Home() {
         </div>
       </section>
 
-      <ul className="page-shell home-promos" aria-label="Promociones">
-        {HOME_PROMOS.map((promo) => (
-          <li key={promo.id}>
-            <PromoCard promo={promo} product={promo.sku ? promoProducts[promo.sku] : null} />
-          </li>
-        ))}
-      </ul>
+      {(loadingPromos || promos.length > 0) && (
+        <ul className="page-shell home-promos" aria-label="Promociones" aria-busy={loadingPromos}>
+          {loadingPromos
+            ? Array.from({ length: PROMO_SLOTS }).map((_, index) => (
+              <li key={index} aria-hidden="true">
+                <div className="home-promo skeleton" />
+              </li>
+            ))
+            : promos.map((promo) => (
+              <li key={promo.id}>
+                <PromoCard promo={promo} />
+              </li>
+            ))}
+        </ul>
+      )}
 
       <section className="page-shell home-section" aria-labelledby="home-categories-title">
         <div className="section-head">

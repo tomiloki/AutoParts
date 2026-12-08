@@ -3,7 +3,9 @@ from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from .models import CartItem, Category, Order, OrderItem, Payment, Product, User
+import re
+
+from .models import CartItem, Category, HomePromo, Order, OrderItem, Payment, Product, User
 from .services import (
     compute_b2b_price,
     compute_order_amounts,
@@ -294,3 +296,74 @@ class PaymentAdminSerializer(serializers.ModelSerializer):
             "paid_at",
             "token_ws",
         ]
+
+
+PROMO_IMAGE_RE = re.compile(r"^/categorias/[a-z0-9-]+\.jpg$")
+
+
+class HomePromoSerializer(serializers.ModelSerializer):
+    """Contrato publico: la portada recibe el producto con el precio de su canal."""
+
+    kind_label = serializers.CharField(source="get_kind_display", read_only=True)
+    product = ProductSerializer(read_only=True)
+
+    class Meta:
+        model = HomePromo
+        fields = ["id", "kind", "kind_label", "title", "text", "cta_label", "link", "image", "product"]
+
+
+class PromoProductSummarySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Product
+        fields = ["id", "sku", "name"]
+
+
+class HomePromoAdminSerializer(serializers.ModelSerializer):
+    kind_label = serializers.CharField(source="get_kind_display", read_only=True)
+    product = PromoProductSummarySerializer(read_only=True)
+    product_id = serializers.PrimaryKeyRelatedField(
+        queryset=Product.objects.all(),
+        source="product",
+        allow_null=True,
+        required=False,
+    )
+
+    class Meta:
+        model = HomePromo
+        fields = [
+            "id",
+            "kind",
+            "kind_label",
+            "title",
+            "text",
+            "cta_label",
+            "product",
+            "product_id",
+            "link",
+            "image",
+            "position",
+            "is_active",
+        ]
+        read_only_fields = ["id", "kind_label", "product"]
+
+    def validate_link(self, value):
+        value = value.strip()
+        if value and (not value.startswith("/") or value.startswith("//")):
+            raise serializers.ValidationError("Usa una ruta interna de la tienda, por ejemplo /catalog?q=Bosch.")
+        return value
+
+    def validate_image(self, value):
+        value = value.strip()
+        if value and not PROMO_IMAGE_RE.match(value):
+            raise serializers.ValidationError("Elige una de las fotos de categoría.")
+        return value
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        product = attrs.get("product", getattr(self.instance, "product", None))
+        link = attrs.get("link", getattr(self.instance, "link", ""))
+        if not product and not link:
+            raise serializers.ValidationError(
+                {"link": "Indica un producto o un enlace para que la tarjeta lleve a algún lado."}
+            )
+        return attrs
