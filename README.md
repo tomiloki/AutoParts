@@ -2,6 +2,10 @@
 
 E-commerce full-stack de repuestos automotrices con canal minorista (B2C), canal para distribuidores (B2B) y panel de administración. Incluye pagos con Webpay en ambiente de integración.
 
+**Demo en vivo:** [autoparts-web-eight.vercel.app](https://autoparts-web-eight.vercel.app) · [API (Swagger)](https://autoparts-api-rho.vercel.app/api/docs/swagger/)
+
+Se entra con los botones de cuentas demo de la página de login (cliente, distribuidor o administrador). La tienda vuelve a su estado original todos los días, y para pagar se usan las [tarjetas de prueba de Transbank](https://www.transbankdevelopers.cl/documentacion/como_empezar).
+
 ![Inicio de AutoParts](docs/screenshots/home.jpg)
 
 | Catálogo | Detalle de producto |
@@ -12,8 +16,8 @@ E-commerce full-stack de repuestos automotrices con canal minorista (B2C), canal
 
 - **Backend:** Django + Django REST Framework, autenticación JWT, Webpay (integración)
 - **Frontend:** React + React Router + Axios
-- **Base de datos:** PostgreSQL
-- **Infraestructura:** Docker Compose
+- **Base de datos:** PostgreSQL (Neon en la demo publicada)
+- **Infraestructura:** Docker Compose en local; Vercel para la demo publicada
 - **CI:** GitHub Actions
 
 ## Funcionalidades
@@ -27,6 +31,7 @@ E-commerce full-stack de repuestos automotrices con canal minorista (B2C), canal
 - Alta de distribuidores con aprobación: el cliente envía los datos de su empresa (razón social, RUT validado con dígito verificador, giro, dirección y teléfono) al registrarse o desde la página Distribuidores, y compra como cliente hasta que un administrador revisa esos datos en Administración > Clientes y aprueba la solicitud.
 - Panel de administración en `/admin` con menú lateral y una página por sección: Resumen (ventas de los últimos 7, 30 o 90 días contra el período anterior, ventas por día, clientes finales contra distribuidores, productos más vendidos y lo que está por revisar), Pedidos (pestañas de pedidos y pagos con filtros por estado, tipo de cliente, fechas y búsqueda; detalle de cada pedido con cancelar si no se ha pagado y reintentar un reembolso), Productos (búsqueda y filtros por categoría, estado, stock y oferta; formulario aparte con la marca como selector, el precio de oferta, que se puede pausar sin borrarlo, y si está publicado), Categorías (para eliminar una hay que escribir "eliminar"; sus productos quedan ocultos hasta que se les asigne otra), Portada (las tarjetas bajo el banner) y Clientes (solicitudes de distribuidor con los datos de la empresa).
 - Promociones de portada editables: tres espacios bajo el banner para empujar una oferta, una marca o una liquidación; si apuntan a un producto muestran su precio vigente.
+- Diseño adaptado a celular: menú lateral, carruseles en la portada y las tablas del panel de administración como tarjetas.
 - Documentación de la API con OpenAPI (Swagger UI y ReDoc).
 - Logs estructurados en JSON y header `X-Request-ID` para trazar cada request.
 - Límite de intentos por IP en login y registro, y pedidos sin pagar que expiran a los 60 minutos.
@@ -57,7 +62,7 @@ E-commerce full-stack de repuestos automotrices con canal minorista (B2C), canal
    - API: `http://localhost:8000/api`
    - Swagger UI: `http://localhost:8000/api/docs/swagger/`
 
-Al iniciar, el stack carga productos y cuentas de demostración. En la página de login hay botones que completan usuario y contraseña:
+Al iniciar, el stack carga productos y cuentas de demostración (las mismas de la demo en vivo). En la página de login hay botones que completan usuario y contraseña:
 
 | Rol | Usuario | Contraseña |
 | --- | --- | --- |
