@@ -4,11 +4,11 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 
 import App from './App';
 import Navbar from './components/Navbar';
-import CheckoutSuccess from './components/checkoutSuccess';
-import ProductCard from './components/productCard';
-import Cart from './pages/cart';
-import Home from './pages/home';
-import Catalog from './pages/catalog';
+import CheckoutSuccess from './components/CheckoutSuccess';
+import ProductCard from './components/ProductCard';
+import Cart from './pages/Cart';
+import Home from './pages/Home';
+import Catalog from './pages/Catalog';
 import AdminLayout from './pages/admin/AdminLayout';
 import AdminCategories from './pages/admin/AdminCategories';
 import AdminCustomers, { DistributorRequests } from './pages/admin/AdminCustomers';
@@ -17,18 +17,18 @@ import AdminOrders from './pages/admin/AdminOrders';
 import AdminProductForm from './pages/admin/AdminProductForm';
 import AdminProducts from './pages/admin/AdminProducts';
 import AdminSummary from './pages/admin/AdminSummary';
-import AdminHomePromos, { INITIAL_PROMO_FORM, PromoManager } from './pages/admin/AdminHomePromos';
+import AdminHomePromos, { FeaturedManager, INITIAL_PROMO_FORM, PromoManager } from './pages/admin/AdminHomePromos';
 import * as adminService from './services/adminService';
-import Login from './pages/login';
-import Register from './pages/register';
+import Login from './pages/Login';
+import Register from './pages/Register';
 import ProductImage from './components/ProductImage';
 import * as authContext from './context/authContext';
 import { addToCart, getCartItems } from './services/cartService';
 import { getCategories } from './services/categoryService';
 import { getProducts } from './services/productService';
-import { getHomePromos } from './services/promoService';
+import { getHomeFeatured, getHomePromos } from './services/promoService';
 import { getDistributorApplication, submitDistributorApplication } from './services/distributorService';
-import Distributors from './pages/distributors';
+import Distributors from './pages/Distributors';
 import { activeNavKey } from './components/Navbar';
 import { commitWebpay } from './services/paymentService';
 
@@ -41,6 +41,7 @@ jest.mock('./services/productService', () => ({
 }));
 
 jest.mock('./services/promoService', () => ({
+  getHomeFeatured: jest.fn(),
   getHomePromos: jest.fn(),
 }));
 
@@ -62,6 +63,8 @@ jest.mock('./services/adminService', () => ({
   getAdminUsers: jest.fn(),
   getAdminCategories: jest.fn(),
   getAdminHomePromos: jest.fn(),
+  getAdminHomeFeatured: jest.fn(),
+  saveAdminHomeFeatured: jest.fn(),
   createAdminProduct: jest.fn(),
   updateAdminProduct: jest.fn(),
   deleteAdminProduct: jest.fn(),
@@ -122,6 +125,7 @@ beforeEach(() => {
   getCategories.mockResolvedValue([{ id: 1, name: 'Filtros' }]);
   getProducts.mockResolvedValue({ results: [sampleProduct] });
   getHomePromos.mockResolvedValue([]);
+  getHomeFeatured.mockResolvedValue([]);
 });
 
 test('protected admin route redirects unauthenticated users to login', async () => {
@@ -540,6 +544,88 @@ test('home promos come from the admin panel with the live product price', async 
   expect(screen.queryByText(kit.name)).not.toBeInTheDocument();
 });
 
+test('home shows the featured products the admin chose first and fills the rest from the catalog', async () => {
+  const chosen = [
+    { ...sampleProduct, id: 21, name: 'Batería Varta', category: { id: 7, name: 'Baterías' } },
+    { ...sampleProduct, id: 22, name: 'Amortiguador Monroe', category: { id: 8, name: 'Suspensión' } },
+  ];
+  getHomeFeatured.mockResolvedValue(chosen);
+  getProducts.mockResolvedValue({ results: [chosen[1], sampleProduct] });
+
+  renderWithRouter(<Home />);
+
+  const row = await screen.findByTestId('home-featured');
+  const names = within(row).getAllByRole('heading').map((heading) => heading.textContent);
+  expect(names).toEqual(['Batería Varta', 'Amortiguador Monroe', 'Filtro premium']);
+
+  // Con diez elegidos no hace falta pedir el catálogo.
+  getProducts.mockClear();
+  getHomeFeatured.mockResolvedValue(
+    Array.from({ length: 12 }, (_, index) => ({ ...sampleProduct, id: 100 + index, name: `Destacado ${index + 1}` }))
+  );
+  renderWithRouter(<Home />);
+  expect(await screen.findByText('Destacado 10')).toBeInTheDocument();
+  expect(screen.queryByText('Destacado 11')).not.toBeInTheDocument();
+  expect(getProducts).not.toHaveBeenCalled();
+});
+
+test('featured manager reorders, removes and adds products, saving the whole list', async () => {
+  const onSave = jest.fn().mockResolvedValue(true);
+  const featured = [
+    { id: 1, sku: 'AP-1', name: 'Filtro de aceite Bosch', quantity: 3, is_visible: true },
+    { id: 3, sku: 'AP-3', name: 'Bujía NGK', quantity: 0, is_visible: true },
+  ];
+  const { rerender } = render(<FeaturedManager featured={featured} products={adminProducts} onSave={onSave} />);
+
+  const table = screen.getByTestId('admin-featured');
+  expect(within(table).getByText('En portada')).toBeInTheDocument();
+  expect(within(table).getByText('Agotado: no se muestra')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Subir Filtro de aceite Bosch' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Bajar Bujía NGK' })).toBeDisabled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Bajar Filtro de aceite Bosch' }));
+  expect(onSave).toHaveBeenLastCalledWith([3, 1]);
+  fireEvent.click(screen.getByRole('button', { name: 'Quitar Bujía NGK' }));
+  expect(onSave).toHaveBeenLastCalledWith([1], 'Producto quitado de destacados');
+
+  // El buscador encuentra por nombre, marca o SKU, y solo entre los productos visibles que no están
+  // elegidos: ni el embrague oculto ni la bujía, que ya está en la lista.
+  const search = screen.getByRole('searchbox', { name: 'Buscar producto para destacar' });
+  expect(screen.queryByRole('list', { name: 'Resultados' })).not.toBeInTheDocument();
+  fireEvent.change(search, { target: { value: 'sachs' } });
+  expect(screen.getByText(/Sin resultados/)).toBeInTheDocument();
+  fireEvent.change(search, { target: { value: 'BUJIA' } });
+  expect(screen.getByText(/Sin resultados/)).toBeInTheDocument();
+  fireEvent.change(search, { target: { value: 'trw' } });
+  const results = screen.getByRole('list', { name: 'Resultados' });
+  expect(within(results).getAllByRole('listitem')).toHaveLength(1);
+  fireEvent.click(within(results).getByRole('button', { name: 'Agregar Pastillas de freno' }));
+  expect(onSave).toHaveBeenLastCalledWith([1, 3, 2], 'Producto agregado a destacados');
+  await waitFor(() => expect(search).toHaveValue(''));
+
+  const full = Array.from({ length: 10 }, (_, index) => ({ id: 50 + index, sku: `S-${index}`, name: `P ${index}`, quantity: 1, is_visible: true }));
+  rerender(<FeaturedManager featured={full} products={adminProducts} onSave={onSave} />);
+  const fullSearch = screen.getByRole('searchbox', { name: 'Buscar producto para destacar' });
+  expect(fullSearch).toBeDisabled();
+  expect(fullSearch).toHaveAttribute('placeholder', 'Ya hay 10: quita uno para agregar otro');
+});
+
+test('admin home page saves the featured list through the API', async () => {
+  mockAdminData();
+  adminService.getAdminHomeFeatured.mockResolvedValue([
+    { id: 4, sku: 'AP-4', name: 'Embrague Sachs', quantity: 9, is_visible: false },
+  ]);
+  adminService.saveAdminHomeFeatured.mockResolvedValue([]);
+
+  renderAdmin('/admin/portada');
+
+  expect(await screen.findByRole('heading', { name: 'Productos destacados' })).toBeInTheDocument();
+  expect(screen.getByText('Oculto: no se muestra')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Quitar Embrague Sachs' }));
+  await waitFor(() => expect(adminService.saveAdminHomeFeatured).toHaveBeenCalledWith([]));
+  await waitFor(() => expect(adminService.getAdminHomeFeatured).toHaveBeenCalledTimes(2));
+});
+
 test('product card sends logged-out visitors to the login page instead of calling the API', () => {
   render(
     <MemoryRouter initialEntries={['/catalog']}>
@@ -659,6 +745,7 @@ function mockAdminData({ users = [] } = {}) {
   adminService.getAdminUsers.mockResolvedValue(users);
   adminService.getAdminCategories.mockResolvedValue([{ id: 1, name: 'Filtros' }, { id: 2, name: 'Frenos' }, { id: 4, name: 'Embragues' }]);
   adminService.getAdminHomePromos.mockResolvedValue([]);
+  adminService.getAdminHomeFeatured.mockResolvedValue([]);
 }
 
 function renderAdmin(route) {

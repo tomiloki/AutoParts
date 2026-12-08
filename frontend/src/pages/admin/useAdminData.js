@@ -3,6 +3,7 @@ import { toast } from 'react-toastify';
 
 import {
   getAdminCategories,
+  getAdminHomeFeatured,
   getAdminHomePromos,
   getAdminProducts,
   getAdminUsers,
@@ -21,6 +22,14 @@ export function firstApiError(err, fallback) {
   if (!data || typeof data !== 'object') return fallback;
   const first = Object.values(data)[0];
   return (Array.isArray(first) ? first[0] : first) || fallback;
+}
+
+// Para buscar sin importar mayúsculas ni tildes.
+export function normalize(text) {
+  return String(text || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
 }
 
 export function categoryIdFor(product) {
@@ -57,23 +66,26 @@ export function useAdminData() {
     users: [],
     categories: [],
     promos: [],
+    featured: [],
   });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
   const reload = useCallback(async () => {
     try {
-      const [products, users, categories, promos] = await Promise.all([
+      const [products, users, categories, promos, featured] = await Promise.all([
         getAdminProducts(),
         getAdminUsers(),
         getAdminCategories(),
         getAdminHomePromos(),
+        getAdminHomeFeatured(),
       ]);
       setData({
         products: listOf(products),
         users: listOf(users),
         categories: listOf(categories),
         promos: listOf(promos),
+        featured: listOf(featured),
       });
       setLoadError('');
     } catch {

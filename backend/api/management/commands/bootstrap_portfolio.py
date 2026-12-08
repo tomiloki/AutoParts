@@ -10,7 +10,7 @@ from django.core.management import BaseCommand, call_command
 from django.db import transaction
 from django.utils import timezone
 
-from api.models import Category, HomePromo, Order, OrderItem, Payment, Product
+from api.models import Category, FeaturedProduct, HomePromo, Order, OrderItem, Payment, Product
 from api.services import compute_order_amounts, has_b2b_pricing, unit_price_for
 
 
@@ -53,6 +53,7 @@ class Command(BaseCommand):
         self._rebalance_catalog_stock(force_all=options["reset_stock"])
         if fixture_loaded:
             self._apply_stock_showcase()
+        self._ensure_featured_products()
         self._ensure_demo_users(force_passwords=options["force_passwords"])
         if fixture_loaded or options["demo_orders"]:
             self._ensure_demo_orders()
@@ -229,6 +230,30 @@ class Command(BaseCommand):
         for position, data in enumerate(promos, start=1):
             HomePromo.objects.create(position=position, **data)
         self.stdout.write(f"Promociones de portada creadas: {len(promos)}")
+
+    def _ensure_featured_products(self):
+        """Destacados de categorías distintas para la portada. No pisa los que ya eligió el admin."""
+        if FeaturedProduct.objects.exists():
+            self.stdout.write("Destacados de portada omitidos: ya existen.")
+            return
+        promoted = HomePromo.objects.exclude(product=None).values_list("product_id", flat=True)
+        candidates = list(
+            Product.objects.filter(is_active=True, category__isnull=False, quantity__gt=0)
+            .exclude(id__in=promoted)
+            .order_by("category__name", "sku")
+        )
+        seen = set()
+        varied = []
+        for product in candidates:
+            if product.category_id not in seen:
+                seen.add(product.category_id)
+                varied.append(product)
+        rest = [product for product in candidates if product not in varied]
+        chosen = (varied + rest)[: FeaturedProduct.LIMIT]
+        FeaturedProduct.objects.bulk_create(
+            FeaturedProduct(product=product, position=position) for position, product in enumerate(chosen, start=1)
+        )
+        self.stdout.write(f"Destacados de portada creados: {len(chosen)}")
 
     # Productos que la demo deja agotados o con poco stock para que se vean esos casos en la
     # tienda y en Administración. El reabastecimiento de abajo no los toca.

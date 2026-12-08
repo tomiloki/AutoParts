@@ -37,6 +37,12 @@
   - cada una trae `kind`, `kind_label`, `title`, `text`, `cta_label`, `link`, `image` y `product` (con el precio de su canal, o `null`)
 - `GET/POST /api/admin/home-promos/`, `PATCH/DELETE /api/admin/home-promos/{id}/` (solo admin)
   - exige `product_id` o `link`; `link` debe ser una ruta interna (`/catalog?q=Bosch`) e `image` una foto de `/categorias/`
+- `GET /api/home-featured/`
+  - productos destacados en el orden que fijó el admin (hasta 10), con el precio de su canal; omite los agotados y los ocultos
+  - si son menos de 10, la portada completa el resto con productos de categorías distintas
+- `GET/PUT /api/admin/home-featured/` (solo admin)
+  - `GET` lista todos los elegidos, también los agotados u ocultos (`id`, `sku`, `name`, `quantity`, `is_visible`)
+  - `PUT` con `{"product_ids": [12, 5, 31]}` reemplaza la lista completa en ese orden; máximo 10 y sin repetidos
 
 ## Carrito
 - `GET /api/cart/`

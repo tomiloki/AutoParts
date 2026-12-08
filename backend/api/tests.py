@@ -1,7 +1,7 @@
 import os
 import subprocess
 import sys
-from datetime import datetime, time, timedelta
+from datetime import timedelta
 from decimal import Decimal
 from io import StringIO
 from unittest.mock import Mock, patch
@@ -21,6 +21,7 @@ from .models import (
     CartItem,
     Category,
     DistributorApplication,
+    FeaturedProduct,
     HomePromo,
     Order,
     OrderItem,
@@ -375,6 +376,67 @@ class EcommerceApiTests(APITestCase):
         self.assertEqual(toggled.status_code, status.HTTP_200_OK)
         self.assertEqual(self.client.get("/api/home-promos/").data, [])
         self.assertEqual(self.client.delete(promo_url).status_code, status.HTTP_204_NO_CONTENT)
+
+    def make_product(self, sku, **extra):
+        data = {
+            "sku": sku,
+            "brand": "ACME",
+            "internal_code": f"IC-{sku}",
+            "name": f"Producto {sku}",
+            "category": self.category,
+            "price": Decimal("5000"),
+            "quantity": 10,
+            "author": "seed",
+        }
+        data.update(extra)
+        return Product.objects.create(**data)
+
+    def test_home_featured_lists_the_admin_order_and_skips_what_cannot_be_bought(self):
+        second = self.make_product("SKU-002", sale_price=Decimal("4000"))
+        sold_out = self.make_product("SKU-003", quantity=0)
+        hidden = self.make_product("SKU-004", is_active=False)
+        for position, product in enumerate([second, sold_out, self.product, hidden], start=1):
+            FeaturedProduct.objects.create(product=product, position=position)
+
+        response = self.client.get("/api/home-featured/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual([product["sku"] for product in response.data], ["SKU-002", "SKU-001"])
+        self.assertEqual(response.data[0]["effective_price"], 4000.0)
+        self.assertNotIn("internal_code", response.data[0])
+
+    def test_admin_replaces_the_featured_list_in_one_request(self):
+        url = "/api/admin/home-featured/"
+        second = self.make_product("SKU-002")
+        self.authenticate("customer1")
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.put(url, {"product_ids": []}, format="json").status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.credentials()
+        self.authenticate("admin1")
+        saved = self.client.put(url, {"product_ids": [second.id, self.product.id]}, format="json")
+        self.assertEqual(saved.status_code, status.HTTP_200_OK)
+        self.assertEqual([product["sku"] for product in saved.data], ["SKU-002", "SKU-001"])
+        self.assertTrue(saved.data[0]["is_visible"])
+
+        # El admin ve también los que la portada no muestra, para poder quitarlos.
+        Product.objects.filter(pk=second.pk).update(quantity=0)
+        listed = self.client.get(url)
+        self.assertEqual([(product["sku"], product["quantity"]) for product in listed.data], [("SKU-002", 0), ("SKU-001", 20)])
+
+        reordered = self.client.put(url, {"product_ids": [self.product.id]}, format="json")
+        self.assertEqual([product["sku"] for product in reordered.data], ["SKU-001"])
+        self.assertEqual(FeaturedProduct.objects.count(), 1)
+
+        repeated = self.client.put(url, {"product_ids": [self.product.id, self.product.id]}, format="json")
+        self.assertEqual(repeated.status_code, status.HTTP_400_BAD_REQUEST)
+        missing = self.client.put(url, {"product_ids": [999999]}, format="json")
+        self.assertEqual(missing.status_code, status.HTTP_400_BAD_REQUEST)
+        extra = [self.make_product(f"SKU-X{index}").id for index in range(FeaturedProduct.LIMIT + 1)]
+        too_many = self.client.put(url, {"product_ids": extra}, format="json")
+        self.assertEqual(too_many.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("Elige hasta 10 productos.", str(too_many.data))
+        # Lo que falla no toca la lista guardada.
+        self.assertEqual(list(FeaturedProduct.objects.values_list("product__sku", flat=True)), ["SKU-001"])
 
     def test_register_as_distributor_creates_pending_request(self):
         response = self.client.post(
@@ -1063,6 +1125,22 @@ class EcommerceApiTests(APITestCase):
         call_command("bootstrap_portfolio", stdout=StringIO())
         self.assertEqual(Product.objects.get(sku="AP-00014").quantity, 0)
         self.assertEqual(Product.objects.get(sku="AP-00036").quantity, 40)
+
+    def test_bootstrap_picks_featured_products_once(self):
+        Product.objects.all().delete()
+        call_command("bootstrap_portfolio", stdout=StringIO())
+        featured = list(FeaturedProduct.objects.select_related("product"))
+        self.assertEqual(len(featured), FeaturedProduct.LIMIT)
+        self.assertTrue(all(slot.product.quantity > 0 and slot.product.is_visible for slot in featured))
+        # Uno por categoría mientras alcancen, y nada que ya esté en las promociones de arriba.
+        self.assertEqual(len({slot.product.category_id for slot in featured}), FeaturedProduct.LIMIT)
+        promoted = set(HomePromo.objects.exclude(product=None).values_list("product_id", flat=True))
+        self.assertFalse(promoted & {slot.product_id for slot in featured})
+
+        # Lo que elige después el admin no se pisa en el siguiente arranque.
+        FeaturedProduct.objects.exclude(pk=featured[0].pk).delete()
+        call_command("bootstrap_portfolio", stdout=StringIO())
+        self.assertEqual(FeaturedProduct.objects.count(), 1)
 
     def test_bootstrap_creates_the_demo_order_history_once(self):
         Product.objects.all().delete()

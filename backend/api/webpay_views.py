@@ -1,5 +1,4 @@
 import logging
-from decimal import Decimal
 from urllib.parse import urlencode
 
 import requests

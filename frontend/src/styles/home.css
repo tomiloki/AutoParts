@@ -166,10 +166,98 @@
   line-height: 1.25;
 }
 
-/* Destacados */
-/* Mismo tamaño de tarjeta que el catálogo: una fila de cinco */
+/* Destacados: una fila que se desliza de a una página (cinco en computador, cuatro en tablet y dos en
+   celular) y siempre frena en una página completa. El relleno de arriba y abajo deja ver la sombra de
+   las tarjetas al pasar el mouse, que la fila recortaría. */
+.featured-frame {
+  --per-page: 5;
+}
+
 .product-grid.featured-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  position: relative;
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  grid-auto-columns: calc((100% - (var(--per-page) - 1) * var(--space-4)) / var(--per-page));
+  margin-block: calc(-1 * var(--space-2));
+  padding-block: var(--space-2);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.product-grid.featured-grid::-webkit-scrollbar {
+  display: none;
+}
+
+.product-grid.featured-grid > :nth-child(5n + 1) {
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+/* Flechas de los carruseles: círculos sobre los bordes de la fila, a la altura de las fotos (3:2) para
+   no tapar el texto de las tarjetas. */
+.carousel-frame {
+  position: relative;
+  container-type: inline-size;
+}
+
+.carousel-arrow {
+  position: absolute;
+  top: 50%;
+  top: calc(var(--space-2) + (100cqw - (var(--per-page, 1) - 1) * var(--space-4)) / var(--per-page, 1) / 3);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.carousel-arrow.is-prev {
+  left: -18px;
+}
+
+.carousel-arrow.is-next {
+  right: -18px;
+}
+
+.carousel-arrow:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.carousel-arrow:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.carousel-arrow:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 1100px) {
+  .featured-frame {
+    --per-page: 4;
+  }
+
+  .product-grid.featured-grid > :nth-child(5n + 1) {
+    scroll-snap-align: none;
+  }
+
+  .product-grid.featured-grid > :nth-child(4n + 1) {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
 }
 
 /* Puntos de los carruseles */
@@ -511,8 +599,7 @@
      position: relative deja dentro de la fila lo que va posicionado en sus tarjetas (por ejemplo los
      textos ocultos para lectores de pantalla); si no, ensanchan la página aunque la fila los recorte. */
   .category-grid,
-  .brand-grid,
-  .product-grid.featured-grid {
+  .brand-grid {
     position: relative;
     overflow-x: auto;
     overscroll-behavior-x: contain;
@@ -521,8 +608,7 @@
   }
 
   .category-grid::-webkit-scrollbar,
-  .brand-grid::-webkit-scrollbar,
-  .product-grid.featured-grid::-webkit-scrollbar {
+  .brand-grid::-webkit-scrollbar {
     display: none;
   }
 
@@ -543,17 +629,27 @@
     scroll-snap-stop: always;
   }
 
-  /* Destacados: una sola fila, de a dos productos por página. */
+  /* Destacados: de a dos productos por página. En celular se desliza con el dedo, sin flechas. */
+  .featured-frame {
+    --per-page: 2;
+  }
+
   .product-grid.featured-grid {
-    grid-auto-flow: column;
-    grid-template-columns: none;
     grid-auto-columns: calc((100% - var(--space-3)) / 2);
     gap: var(--space-3);
+  }
+
+  .product-grid.featured-grid > :nth-child(4n + 1) {
+    scroll-snap-align: none;
   }
 
   .product-grid.featured-grid > :nth-child(2n + 1) {
     scroll-snap-align: start;
     scroll-snap-stop: always;
+  }
+
+  .carousel-arrow {
+    display: none;
   }
 
   /* Categorías en dos filas que se deslizan; siempre frenan mostrando dos columnas completas. */

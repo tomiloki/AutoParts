@@ -6,13 +6,15 @@ import { deleteAdminProduct } from '../../services/adminService';
 import { AdminPageHeader } from './AdminLayout';
 import { useConfirm } from './ConfirmDialog';
 import AdminPagination, { paginate } from './AdminPagination';
-import { LOW_STOCK, categoryIdFor, discountPercent, formatCLP, hasActiveOffer, isVisible } from './useAdminData';
-
-const normalize = (text) =>
-  String(text || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '');
+import {
+  LOW_STOCK,
+  categoryIdFor,
+  discountPercent,
+  formatCLP,
+  hasActiveOffer,
+  isVisible,
+  normalize,
+} from './useAdminData';
 
 export default function AdminProducts() {
   const [dialog, confirm] = useConfirm();

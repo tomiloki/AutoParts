@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -87,6 +88,33 @@ export function useAutoplay(trackRef, { pages, active, goTo }, delay = 6000) {
   }, [stopped, pages, active, goTo, delay]);
 
   return () => setStopped(true);
+}
+
+// Flechas a los lados de la fila para pasar de página con el mouse. La que no lleva a ningún lado se oculta.
+export function CarouselArrows({ pages, active, goTo, label }) {
+  if (pages < 2) return null;
+  return (
+    <>
+      <button
+        type="button"
+        className="carousel-arrow is-prev"
+        aria-label={`${label}: página anterior`}
+        disabled={active === 0}
+        onClick={() => goTo(active - 1)}
+      >
+        <ChevronLeft size={20} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className="carousel-arrow is-next"
+        aria-label={`${label}: página siguiente`}
+        disabled={active >= pages - 1}
+        onClick={() => goTo(active + 1)}
+      >
+        <ChevronRight size={20} aria-hidden="true" />
+      </button>
+    </>
+  );
 }
 
 export function CarouselDots({ pages, active, goTo, label, onSelect }) {

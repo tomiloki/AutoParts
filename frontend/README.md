@@ -1,6 +1,6 @@
-﻿# Frontend AutoParts
+# Frontend AutoParts
 
-Aplicacion React para experiencia publica (B2C), canal B2B y panel de administración.
+Aplicación React para la tienda pública (B2C), canal B2B y panel de administración.
 
 ## Requisitos
 - Node 20+
@@ -22,11 +22,11 @@ Variables principales:
 - `npm start`: desarrollo local.
 - `npm run lint`: chequeo de estilo.
 - `npm run test:ci`: pruebas unitarias/componentes.
-- `npm run build`: build produccion.
+- `npm run build`: build de producción.
 - `npm run e2e`: pruebas end-to-end Playwright.
 
 ## E2E (Playwright)
-Primero instalar navegador una vez:
+Primero, instalar el navegador una vez:
 
 ```bash
 npx playwright install chromium
@@ -44,5 +44,5 @@ Opcionalmente puedes definir:
 
 ## Flujos cubiertos por E2E
 - Registro + login + perfil.
-- Compra basica: carrito -> creacion de orden.
-- Proteccion de ruta admin para usuarios no autenticados.
+- Compra básica: carrito → creación de orden.
+- Protección de ruta admin para usuarios no autenticados.

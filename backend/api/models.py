@@ -165,6 +165,29 @@ class HomePromo(models.Model):
         return f"{self.get_kind_display()}: {self.title}"
 
 
+class FeaturedProduct(models.Model):
+    """Producto destacado de la portada, elegido y ordenado desde Administración > Portada."""
+
+    # La portada muestra hasta diez; si el admin elige menos, completa el resto sola.
+    LIMIT = 10
+
+    product = models.OneToOneField(
+        Product,
+        on_delete=models.CASCADE,
+        related_name="featured_slot",
+        verbose_name=_("Producto"),
+    )
+    position = models.PositiveSmallIntegerField(default=0, verbose_name=_("Orden"))
+
+    class Meta:
+        verbose_name = _("Producto destacado")
+        verbose_name_plural = _("Productos destacados")
+        ordering = ["position", "id"]
+
+    def __str__(self):
+        return f"{self.position}. {self.product.name}"
+
+
 class User(AbstractUser):
     ROLE_CHOICES = (
         ("customer", _("Cliente Final")),

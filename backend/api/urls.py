@@ -4,6 +4,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 
 from .views import (
     AdminCategoryViewSet,
+    AdminHomeFeaturedView,
     AdminHomePromoViewSet,
     AdminMetricsView,
     AdminOrderViewSet,
@@ -18,6 +19,7 @@ from .views import (
     CustomTokenObtainPairView,
     DistributorApplicationView,
     HealthCheckView,
+    HomeFeaturedListView,
     HomePromoListView,
     OrderDetailView,
     PaymentView,
@@ -63,7 +65,9 @@ urlpatterns = [
 
     path("categories/", CategoryListAPIView.as_view(), name="category-list"),
     path("home-promos/", HomePromoListView.as_view(), name="home-promos"),
+    path("home-featured/", HomeFeaturedListView.as_view(), name="home-featured"),
     path("users/me/", UserProfileView.as_view(), name="user-profile"),
     path("distributor-application/", DistributorApplicationView.as_view(), name="distributor-application"),
     path("admin/metrics/", AdminMetricsView.as_view(), name="admin-metrics"),
+    path("admin/home-featured/", AdminHomeFeaturedView.as_view(), name="admin-home-featured"),
 ]

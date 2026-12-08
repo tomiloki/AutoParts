@@ -1,14 +1,17 @@
 import React, { useRef, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
+import { Search } from 'lucide-react';
 
 import {
   createAdminHomePromo,
   deleteAdminHomePromo,
+  saveAdminHomeFeatured,
   updateAdminHomePromo,
 } from '../../services/adminService';
 import { CATEGORY_IMAGE_SLUGS } from '../../utils/categoryImages';
 import { AdminPageHeader } from './AdminLayout';
 import { useConfirm } from './ConfirmDialog';
+import { isVisible, normalize } from './useAdminData';
 
 export const PROMO_KINDS = [
   ['oferta', 'Oferta'],
@@ -31,6 +34,11 @@ export const INITIAL_PROMO_FORM = {
 };
 
 const PROMO_SLOTS = 3;
+
+// La portada muestra hasta diez destacados, cinco por página en computador.
+export const FEATURED_LIMIT = 10;
+// Resultados que muestra el buscador de destacados; si hay más, pide escribir más.
+const SEARCH_RESULTS = 8;
 
 function photoLabel(slug) {
   const text = slug.replace(/-/g, ' ');
@@ -195,9 +203,158 @@ export function PromoManager({
   );
 }
 
+function featuredState(product) {
+  if (!product.is_visible) return 'Oculto: no se muestra';
+  if (product.quantity <= 0) return 'Agotado: no se muestra';
+  return 'En portada';
+}
+
+// Lista ordenada de destacados. Cada cambio guarda la lista completa de una vez.
+export function FeaturedManager({ featured, products, onSave }) {
+  const [query, setQuery] = useState('');
+  const ids = featured.map((product) => product.id);
+  const chosen = new Set(ids);
+  const full = ids.length >= FEATURED_LIMIT;
+  // Busca por nombre, marca o SKU entre los productos publicados que todavía no están elegidos.
+  const terms = normalize(query).split(/\s+/).filter(Boolean);
+  const matches = terms.length
+    ? products
+      .filter((product) => !chosen.has(product.id) && isVisible(product))
+      .filter((product) => {
+        const text = normalize(`${product.name} ${product.brand} ${product.sku}`);
+        return terms.every((term) => text.includes(term));
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, 'es'))
+    : [];
+  const shown = matches.slice(0, SEARCH_RESULTS);
+
+  const move = (index, step) => {
+    const next = [...ids];
+    [next[index], next[index + step]] = [next[index + step], next[index]];
+    onSave(next);
+  };
+
+  const add = async (product) => {
+    if (full) return;
+    const ok = await onSave([...ids, product.id], 'Producto agregado a destacados');
+    if (ok) setQuery('');
+  };
+
+  return (
+    <section className="admin-card" aria-label="Productos destacados" data-testid="admin-featured">
+      <div className="table-wrap is-stacked">
+        <table className="admin-featured-table">
+          <thead>
+            <tr>
+              <th>Orden</th>
+              <th>Producto</th>
+              <th>Estado</th>
+              <th><span className="visually-hidden">Acciones</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {featured.length === 0 && (
+              <tr>
+                <td colSpan={4}>Sin destacados elegidos. La portada muestra productos de categorías distintas.</td>
+              </tr>
+            )}
+            {featured.map((product, index) => (
+              <tr key={product.id}>
+                <td className="cell-position">
+                  <span className="admin-mobile-only admin-cell-label">Orden </span>
+                  {index + 1}
+                </td>
+                <td className="cell-title">
+                  {product.name} <span className="admin-featured-sku">{product.sku}</span>
+                </td>
+                <td className="cell-state">{featuredState(product)}</td>
+                <td className="cell-actions">
+                  <div className="table-actions">
+                    <button
+                      type="button"
+                      className="btn-secondary btn-mini"
+                      onClick={() => move(index, -1)}
+                      disabled={index === 0}
+                      aria-label={`Subir ${product.name}`}
+                    >
+                      Subir
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary btn-mini"
+                      onClick={() => move(index, 1)}
+                      disabled={index === featured.length - 1}
+                      aria-label={`Bajar ${product.name}`}
+                    >
+                      Bajar
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-ghost btn-mini"
+                      onClick={() => onSave(ids.filter((id) => id !== product.id), 'Producto quitado de destacados')}
+                      aria-label={`Quitar ${product.name}`}
+                    >
+                      Quitar
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="admin-featured-add" role="search" aria-label="Agregar producto destacado">
+        <label className="admin-search">
+          <Search size={16} aria-hidden="true" />
+          <span className="visually-hidden">Buscar producto para destacar</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            disabled={full}
+            placeholder={
+              full ? `Ya hay ${FEATURED_LIMIT}: quita uno para agregar otro` : 'Busca por nombre, marca o SKU para agregar'
+            }
+          />
+        </label>
+        {terms.length > 0 && (
+          <div className="admin-featured-results" aria-live="polite">
+            {shown.length === 0 && <p className="admin-empty">Sin resultados entre los productos publicados que no están elegidos.</p>}
+            {shown.length > 0 && (
+              <ul aria-label="Resultados">
+                {shown.map((product) => (
+                  <li key={product.id}>
+                    <span className="admin-featured-result-name">
+                      {product.name} <span className="admin-featured-sku">{product.sku}</span>
+                      {product.quantity <= 0 && <span className="admin-featured-soldout">Agotado</span>}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-secondary btn-mini"
+                      onClick={() => add(product)}
+                      aria-label={`Agregar ${product.name}`}
+                    >
+                      Agregar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {matches.length > shown.length && (
+              <p className="admin-empty">
+                {`Y ${matches.length - shown.length} más: escribe algo más para acotar.`}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export default function AdminHomePromos() {
   const [dialog, confirm] = useConfirm();
-  const { products, promos, run } = useOutletContext();
+  const { featured, products, promos, run } = useOutletContext();
   const nextPosition = () => String(promos.length + 1);
   const [form, setForm] = useState(() => ({ ...INITIAL_PROMO_FORM, position: nextPosition() }));
   const [editingId, setEditingId] = useState(null);
@@ -261,14 +418,23 @@ export default function AdminHomePromos() {
     if (ok && editingId === promo.id) reset(promos.length - 1);
   };
 
+  const saveFeatured = (productIds, success) =>
+    run(() => saveAdminHomeFeatured(productIds), { success, error: 'No fue posible guardar los destacados.' });
+
   return (
     <>
       {dialog}
       <AdminPageHeader
         title="Portada"
-        description={`Las tarjetas bajo el banner de la portada. Se muestran las ${PROMO_SLOTS} primeras activas, en orden: úsalas para una oferta, una marca, una liquidación o una temporada. Si eliges un producto, la tarjeta muestra su precio vigente y lleva a su ficha; el enlace se usa si no hay producto o si se agota.`}
+        description="Lo que se ve en la portada de la tienda, además del banner y las categorías."
         actions={<Link to="/" className="btn-secondary">Ver portada</Link>}
       />
+      <div className="admin-section-intro">
+        <h2>Tarjetas bajo el banner</h2>
+        <p>
+          {`Se muestran las ${PROMO_SLOTS} primeras activas, en orden: úsalas para una oferta, una marca, una liquidación o una temporada. Si eliges un producto, la tarjeta muestra su precio vigente y lleva a su ficha; el enlace se usa si no hay producto o si se agota.`}
+        </p>
+      </div>
       <PromoManager
         editingPromoId={editingId}
         error={error}
@@ -282,6 +448,13 @@ export default function AdminHomePromos() {
         products={products}
         promos={promos}
       />
+      <div className="admin-section-intro">
+        <h2>Productos destacados</h2>
+        <p>
+          {`Hasta ${FEATURED_LIMIT} productos, en este orden; en computador se ven de a cinco. Los agotados no se muestran mientras no tengan stock. Si eliges menos de ${FEATURED_LIMIT}, la portada completa el resto con productos de categorías distintas.`}
+        </p>
+      </div>
+      <FeaturedManager featured={featured} products={products} onSave={saveFeatured} />
     </>
   );
 }

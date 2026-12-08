@@ -16,7 +16,18 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .admin_reports import PERIODS, sales_report
 from .demo import PROTECTED_ACCOUNT_MESSAGE, is_protected_demo_account
-from .models import CartItem, Category, DistributorApplication, HomePromo, Order, OrderItem, Payment, Product, User
+from .models import (
+    CartItem,
+    Category,
+    DistributorApplication,
+    FeaturedProduct,
+    HomePromo,
+    Order,
+    OrderItem,
+    Payment,
+    Product,
+    User,
+)
 from .permissions import IsAdminRole
 from .services import expire_stale_orders, has_b2b_pricing, unit_price_for
 from .serializers import save_distributor_application
@@ -27,6 +38,8 @@ from .serializers import (
     CategorySerializer,
     CustomTokenObtainPairSerializer,
     DistributorApplicationSerializer,
+    FeaturedProductSummarySerializer,
+    FeaturedProductsUpdateSerializer,
     HomePromoAdminSerializer,
     HomePromoSerializer,
     UNPAID_ORDER_STATUSES,
@@ -356,6 +369,44 @@ class HomePromoListView(generics.ListAPIView):
         # Una tarjeta cuyo producto quedó oculto y que no tiene enlace no lleva a ningún lado.
         orphan = Q(link="") & (Q(product__is_active=False) | Q(product__category__isnull=True))
         return HomePromo.objects.filter(is_active=True).exclude(orphan).select_related("product__category")
+
+
+class HomeFeaturedListView(generics.ListAPIView):
+    """Destacados de la portada en el orden que fijó el admin. Solo los que se pueden comprar ahora."""
+
+    serializer_class = ProductSerializer
+    permission_classes = [AllowAny]
+    pagination_class = None
+
+    def get_queryset(self):
+        return (
+            visible_products()
+            .filter(featured_slot__isnull=False, quantity__gt=0)
+            .select_related("category")
+            .order_by("featured_slot__position", "featured_slot__id")
+        )
+
+
+class AdminHomeFeaturedView(APIView):
+    """Todos los destacados, también los agotados u ocultos, y el reemplazo de la lista en un solo PUT."""
+
+    permission_classes = [IsAuthenticated, IsAdminRole]
+    serializer_class = FeaturedProductsUpdateSerializer
+
+    def get(self, request):
+        products = [slot.product for slot in FeaturedProduct.objects.select_related("product")]
+        return Response(FeaturedProductSummarySerializer(products, many=True).data)
+
+    @transaction.atomic
+    def put(self, request):
+        serializer = FeaturedProductsUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        FeaturedProduct.objects.all().delete()
+        FeaturedProduct.objects.bulk_create(
+            FeaturedProduct(product_id=product_id, position=position)
+            for position, product_id in enumerate(serializer.validated_data["product_ids"], start=1)
+        )
+        return self.get(request)
 
 
 class AdminHomePromoViewSet(viewsets.ModelViewSet):

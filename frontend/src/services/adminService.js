@@ -102,3 +102,14 @@ export const updateAdminHomePromo = async (id, payload) => {
 export const deleteAdminHomePromo = async (id) => {
   await api.delete(`/admin/home-promos/${id}/`);
 };
+
+export const getAdminHomeFeatured = async () => {
+  const response = await api.get("/admin/home-featured/");
+  return response.data;
+};
+
+// Guarda la lista completa de destacados en este orden (reemplaza la anterior).
+export const saveAdminHomeFeatured = async (productIds) => {
+  const response = await api.put("/admin/home-featured/", { product_ids: productIds });
+  return response.data;
+};
