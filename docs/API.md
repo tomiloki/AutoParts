@@ -110,9 +110,13 @@ Notas:
   - `PATCH` soporta `role`, `is_active` y `distributor_requested`.
   - Aprobar una solicitud de distribuidor: `PATCH {"role": "distributor"}`. Rechazarla: `PATCH {"distributor_requested": false}`.
   - Guardrail: un admin no puede remover su propio rol admin ni desactivar su propio usuario.
+  - Con `DEMO_MODE=true`, las cuentas demo responden `403` a cualquier `PATCH`.
 
 ## Health
 - `GET /api/health/`
+
+## Demo pública
+- `GET /api/cron/reset-demo/`: borra los datos y vuelve a cargar la demo. Requiere `DEMO_MODE=true` y `Authorization: Bearer <CRON_SECRET>` (`401` si la clave no coincide; `404` si la demo no está activa). Lo llama el cron diario de Vercel.
 
 ## Convenciones
 - Autenticacion por `Authorization: Bearer <access_token>`.

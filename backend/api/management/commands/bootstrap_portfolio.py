@@ -3,6 +3,7 @@ import random
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.files.storage import default_storage
 from django.core.management import BaseCommand, call_command
@@ -62,7 +63,8 @@ class Command(BaseCommand):
             self.stdout.write("Fixture omitido: ya existen productos en la base de datos.")
             return False
 
-        call_command("loaddata", "api/fixtures/products.json")
+        # Por nombre: Django lo busca en api/fixtures sin depender de la carpeta actual.
+        call_command("loaddata", "products")
         self.stdout.write(self.style.SUCCESS("Fixture de productos/categorias cargado."))
         return True
 
@@ -75,7 +77,8 @@ class Command(BaseCommand):
                 "password": os.getenv("PORTFOLIO_ADMIN_PASSWORD", "local-demo-admin-password"),
                 "role": "admin",
                 "is_staff": True,
-                "is_superuser": True,
+                # En la demo pública el admin solo usa el panel de la tienda, nunca el /admin/ de Django.
+                "is_superuser": not settings.DEMO_MODE,
             },
             {
                 "username": os.getenv("PORTFOLIO_CUSTOMER_USERNAME", "cliente_demo"),

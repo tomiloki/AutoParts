@@ -26,6 +26,7 @@ from .views import (
     UserOrdersListView,
     UserProfileView,
 )
+from .demo import DemoResetView
 from .webpay_views import WebpayCommitView, WebpayInitView, WebpayReturnView
 
 router = DefaultRouter()
@@ -40,6 +41,7 @@ router.register(r"admin/home-promos", AdminHomePromoViewSet, basename="admin-hom
 urlpatterns = [
     path("", include(router.urls)),
     path("health/", HealthCheckView.as_view(), name="health-check"),
+    path("cron/reset-demo/", DemoResetView.as_view(), name="cron-reset-demo"),
 
     path("token/", CustomTokenObtainPairView.as_view(), name="token_obtain_pair"),
     path("token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),

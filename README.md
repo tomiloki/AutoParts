@@ -47,7 +47,7 @@ E-commerce full-stack de repuestos automotrices con canal minorista (B2C), canal
    ```
 2. Completar `backend/.env`:
    - `DJANGO_SECRET_KEY`: cualquier valor largo y aleatorio.
-   - `WEBPAY_COMMERCE_CODE` y `WEBPAY_API_KEY`: las credenciales públicas del ambiente de integración de Webpay Plus, publicadas en la [documentación de Transbank](https://www.transbankdevelopers.cl/documentacion/como_empezar).
+   - `WEBPAY_COMMERCE_CODE` y `WEBPAY_API_KEY` pueden quedar vacías: con el host de integración se usan las credenciales públicas de prueba de Webpay Plus ([documentación de Transbank](https://www.transbankdevelopers.cl/documentacion/como_empezar)).
 3. Levantar el stack:
    ```bash
    docker compose up --build
@@ -72,6 +72,26 @@ Los valores se definen en `backend/.env` (variables `PORTFOLIO_*`). Para desacti
 ```bash
 docker compose exec backend python manage.py bootstrap_portfolio --reset-stock
 ```
+
+## Publicar en Vercel + Neon
+
+El repositorio se publica como dos proyectos de Vercel conectados al mismo repo de GitHub:
+
+| Proyecto | Root Directory | Qué hace |
+| --- | --- | --- |
+| API | `backend` | Django como función de Python. `pyproject.toml` define las dependencias y el build (`vercel_build.py`), que aplica las migraciones y carga los datos demo. `vercel.json` agenda el reinicio diario. |
+| Web | `frontend` | Build de Create React App. `vercel.json` manda todas las rutas a `index.html`. |
+
+Variables de entorno:
+
+- **API:** `DATABASE_URL` (la crea la integración de Neon en *Storage*), `DJANGO_SECRET_KEY`, `CRON_SECRET`, `DEMO_MODE=true`, `DJANGO_CORS_ALLOWED_ORIGINS` (la URL de la web) y `FRONTEND_URL` (la misma URL, para volver desde Webpay). Los dominios `*.vercel.app` del despliegue se agregan solos a `ALLOWED_HOSTS`.
+- **Web:** `REACT_APP_API_URL` con la URL de la API terminada en `/api`.
+
+Con `DEMO_MODE=true` la demo pública queda protegida:
+
+- Las cuentas demo no se pueden desactivar ni cambiar de tipo desde el panel.
+- El `/admin/` de Django no se publica (`DJANGO_ADMIN_ENABLED=true` lo vuelve a abrir), y `admin_portfolio` no es superusuario.
+- Cada día a las 07:00 UTC, el cron de Vercel llama a `GET /api/cron/reset-demo/` con `Authorization: Bearer <CRON_SECRET>`. Así la tienda vuelve a su estado original: catálogo, cuentas, ofertas y pedidos demo.
 
 ## Endpoints principales
 
