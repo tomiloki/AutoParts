@@ -84,14 +84,28 @@ Notas:
   - el admin ve estos datos en `distributor_application` de `/api/admin/users/`
 
 ## Admin (requiere rol admin)
-- `GET /api/admin/metrics/`
+- `GET /api/admin/metrics/?days=30`
+  - `days`: 7, 30 (por defecto) o 90; otro valor responde `400`
+  - una venta es un pago `pagado`, con IVA, en el día en que se pagó (hora de Chile)
+  - `current` y `previous` (el período anterior de igual largo): `revenue`, `orders`, `average_ticket` y el desglose `b2c` / `b2b` (`revenue`, `orders`)
+  - `daily`: un elemento por día del período (`date`, `revenue`, `orders`), con ceros en los días sin ventas
+  - `top_products`: los 5 productos con más ventas del período (`id`, `name`, `sku`, `units`, `revenue`); las ventas de distribuidor se cuentan con IVA para compararlas con las de cliente final
+  - `pending`: `orders_awaiting_payment` y `refunds_pending`, sin importar el período
 - `GET/POST/PATCH/DELETE /api/admin/products/`
   - `is_active` indica si el producto está publicado. La tienda solo muestra y vende productos publicados y con categoría; publicar uno sin categoría responde `400`
   - `DELETE` responde `400` si el producto tiene pedidos asociados (se conserva el historial de ventas); para retirarlo del catálogo se deja su stock en 0.
   - `author` es de solo lectura: el backend guarda el usuario administrador que creó el producto.
+  - `sale_active` pausa o reactiva la oferta sin borrar `sale_price`: con la oferta pausada la tienda no muestra `sale_price` y cobra el precio normal.
 - `GET/POST /api/admin/categories/`, `PATCH/DELETE /api/admin/categories/{id}/`: el nombre no se puede repetir (sin distinguir mayúsculas). Al eliminar una categoría sus productos quedan sin categoría y ocultos; la respuesta indica cuántos en `hidden_products`
-- `GET/PATCH /api/admin/orders/`
-- `GET/PATCH /api/admin/payments/`
+- `GET /api/admin/orders/`: páginas de 20, del más reciente al más antiguo
+  - filtros: `status`, `segment` (`b2c` o `b2b`), `date_from` y `date_to` (`AAAA-MM-DD`, día del pedido) y `q`
+  - `q` busca en usuario, correo, nombre y empresa del cliente; un número busca además ese pedido y `#12` busca solo el pedido 12
+  - cada pedido trae `customer`, `segment`, `units`, `total` (con IVA) y `payment_status`
+- `GET /api/admin/orders/{id}/`: además `items` (producto, cantidad, precio unitario y subtotal), `net_amount`, `tax_amount`, `payment` y `actions`, las acciones posibles en su estado
+- `POST /api/admin/orders/{id}/cancel/`: solo con el pedido sin pagar (`pendiente` o `pago_en_proceso`); su pago pendiente queda `rechazado`. Si el cliente igual termina de pagar en Webpay, el cobro se reembolsa
+- `POST /api/admin/orders/{id}/retry-refund/`: solo con el pago en `reembolso_pendiente`; vuelve a pedir el reembolso a Transbank y responde `502` si no lo acepta
+- `GET /api/admin/payments/`: páginas de 20, con filtros `status` y `q` (igual que en pedidos)
+- El estado de pedidos y pagos lo mueve Webpay: no se edita a mano (`PATCH` responde `405`).
 - `GET/PATCH /api/admin/users/`
   - `PATCH` soporta `role`, `is_active` y `distributor_requested`.
   - Aprobar una solicitud de distribuidor: `PATCH {"role": "distributor"}`. Rechazarla: `PATCH {"distributor_requested": false}`.

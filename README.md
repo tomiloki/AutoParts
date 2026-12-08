@@ -25,7 +25,7 @@ E-commerce full-stack de repuestos automotrices con canal minorista (B2C), canal
 - Precios con IVA incluido para clientes finales y precios netos más IVA para distribuidores.
 - Fotos referenciales por categoría, de Wikimedia Commons con licencias libres ([créditos](docs/CREDITOS-IMAGENES.md)).
 - Alta de distribuidores con aprobación: el cliente envía los datos de su empresa (razón social, RUT validado con dígito verificador, giro, dirección y teléfono) al registrarse o desde la página Distribuidores, y compra como cliente hasta que un administrador revisa esos datos en Administración > Clientes y aprueba la solicitud.
-- Panel de administración en `/admin` con menú lateral y una página por sección: Resumen (cifras y lo que está por revisar), Pedidos, Productos (búsqueda y filtros por categoría, estado, stock y oferta; formulario aparte con la marca como selector, el precio de oferta y si está publicado), Categorías (al eliminar una, sus productos quedan ocultos hasta que se les asigne otra), Portada (las tarjetas bajo el banner) y Clientes (solicitudes de distribuidor con los datos de la empresa).
+- Panel de administración en `/admin` con menú lateral y una página por sección: Resumen (ventas de los últimos 7, 30 o 90 días contra el período anterior, ventas por día, clientes finales contra distribuidores, productos más vendidos y lo que está por revisar), Pedidos (pestañas de pedidos y pagos con filtros por estado, tipo de cliente, fechas y búsqueda; detalle de cada pedido con cancelar si no se ha pagado y reintentar un reembolso), Productos (búsqueda y filtros por categoría, estado, stock y oferta; formulario aparte con la marca como selector, el precio de oferta, que se puede pausar sin borrarlo, y si está publicado), Categorías (para eliminar una hay que escribir "eliminar"; sus productos quedan ocultos hasta que se les asigne otra), Portada (las tarjetas bajo el banner) y Clientes (solicitudes de distribuidor con los datos de la empresa).
 - Promociones de portada editables: tres espacios bajo el banner para empujar una oferta, una marca o una liquidación; si apuntan a un producto muestran su precio vigente.
 - Documentación de la API con OpenAPI (Swagger UI y ReDoc).
 - Logs estructurados en JSON y header `X-Request-ID` para trazar cada request.
@@ -64,6 +64,8 @@ Al iniciar, el stack carga productos y cuentas de demostración. En la página d
 | Cliente | `cliente_demo` | `local-demo-customer-password` |
 | Distribuidor | `dist_demo` | `local-demo-distributor-password` |
 | Administrador | `admin_portfolio` | `local-demo-admin-password` |
+
+Con el catálogo se crea también un historial de unos 300 pedidos de los últimos seis meses, para que el Resumen tenga ventas que mostrar. Son pagos de demostración: no pasan por Webpay ni descuentan stock. En una base que ya tenía productos se agregan con `python manage.py bootstrap_portfolio --demo-orders`.
 
 Los valores se definen en `backend/.env` (variables `PORTFOLIO_*`). Para desactivar los datos de demostración, define `BOOTSTRAP_PORTFOLIO=false` en el `.env` raíz. Para reponer el stock de demostración:
 

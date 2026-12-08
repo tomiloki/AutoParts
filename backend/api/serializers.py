@@ -52,6 +52,7 @@ class ProductSerializer(serializers.ModelSerializer):
     is_b2b_price = serializers.SerializerMethodField()
     on_sale = serializers.BooleanField(read_only=True)
     discount_percent = serializers.IntegerField(read_only=True)
+    sale_price = serializers.SerializerMethodField()
 
     class Meta:
         model = Product
@@ -90,6 +91,10 @@ class ProductSerializer(serializers.ModelSerializer):
     def get_effective_price(self, obj):
         return self._channel_price(obj.current_price)
 
+    def get_sale_price(self, obj):
+        # Una oferta pausada no se muestra en la tienda.
+        return str(obj.sale_price) if obj.on_sale else None
+
     def get_regular_price(self, obj):
         """Precio del mismo canal sin la oferta, para mostrarlo tachado."""
         return self._channel_price(obj.price)
@@ -118,6 +123,7 @@ class ProductAdminSerializer(serializers.ModelSerializer):
             "category_id",
             "price",
             "sale_price",
+            "sale_active",
             "quantity",
             "is_active",
             "image",
@@ -338,24 +344,129 @@ class OrderSerializer(serializers.ModelSerializer):
         return float(self._amounts(obj)["total"])
 
 
-class OrderAdminSerializer(serializers.ModelSerializer):
-    items = OrderItemSerializer(many=True, read_only=True)
-    user = UserSerializer(read_only=True)
+UNPAID_ORDER_STATUSES = (Order.STATUS_PENDING, Order.STATUS_PAYMENT_IN_PROGRESS)
+
+
+def order_admin_actions(order):
+    """Acciones que Administración puede hacer con el pedido en su estado actual."""
+    actions = []
+    if order.status in UNPAID_ORDER_STATUSES:
+        actions.append("cancel")
+    payment = getattr(order, "payment", None)
+    if payment and payment.status == Payment.STATUS_REFUND_PENDING:
+        actions.append("retry_refund")
+    return actions
+
+
+def customer_summary(user):
+    application = getattr(user, "distributor_application", None)
+    return {
+        "id": user.id,
+        "username": user.username,
+        "name": user.get_full_name() or user.username,
+        "email": user.email,
+        "role": user.role,
+        "company": application.business_name if application and user.role == "distributor" else None,
+    }
+
+
+class OrderAdminListSerializer(serializers.ModelSerializer):
+    customer = serializers.SerializerMethodField()
+    segment = serializers.SerializerMethodField()
+    units = serializers.SerializerMethodField()
     total = serializers.SerializerMethodField()
+    payment_status = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
-        fields = ["id", "user", "status", "created_at", "items", "prices_include_tax", "total"]
+        fields = ["id", "created_at", "status", "customer", "segment", "units", "total", "payment_status"]
+        read_only_fields = fields
+
+    def get_customer(self, obj):
+        return customer_summary(obj.user)
+
+    def get_segment(self, obj):
+        # Cliente final paga precios con IVA; distribuidor, precios netos más IVA.
+        return "b2c" if obj.prices_include_tax else "b2b"
+
+    def get_units(self, obj):
+        return sum(item.quantity for item in obj.items.all())
 
     def get_total(self, obj):
         """Monto a pagar, con IVA."""
         return float(compute_order_amounts(obj)["total"])
 
+    def get_payment_status(self, obj):
+        payment = getattr(obj, "payment", None)
+        return payment.status if payment else None
+
+
+class OrderAdminItemSerializer(serializers.ModelSerializer):
+    product_id = serializers.IntegerField(source="product.id")
+    name = serializers.CharField(source="product.name")
+    sku = serializers.CharField(source="product.sku")
+    brand = serializers.CharField(source="product.brand")
+    unit_price = serializers.SerializerMethodField()
+    subtotal = serializers.SerializerMethodField()
+
+    class Meta:
+        model = OrderItem
+        fields = ["id", "product_id", "name", "sku", "brand", "quantity", "unit_price", "subtotal"]
+        read_only_fields = fields
+
+    def get_unit_price(self, obj):
+        return float(obj.price)
+
+    def get_subtotal(self, obj):
+        return float(obj.price * obj.quantity)
+
+
+class OrderAdminDetailSerializer(OrderAdminListSerializer):
+    items = OrderAdminItemSerializer(many=True, read_only=True)
+    prices_include_tax = serializers.BooleanField(read_only=True)
+    net_amount = serializers.SerializerMethodField()
+    tax_amount = serializers.SerializerMethodField()
+    payment = serializers.SerializerMethodField()
+    actions = serializers.SerializerMethodField()
+
+    class Meta(OrderAdminListSerializer.Meta):
+        fields = OrderAdminListSerializer.Meta.fields + [
+            "items",
+            "prices_include_tax",
+            "net_amount",
+            "tax_amount",
+            "payment",
+            "actions",
+        ]
+        read_only_fields = fields
+
+    def get_net_amount(self, obj):
+        return float(compute_order_amounts(obj)["net"])
+
+    def get_tax_amount(self, obj):
+        return float(compute_order_amounts(obj)["tax"])
+
+    def get_payment(self, obj):
+        payment = getattr(obj, "payment", None)
+        if not payment:
+            return None
+        return {
+            "id": payment.id,
+            "status": payment.status,
+            "amount": float(payment.amount),
+            "method": payment.method,
+            "paid_at": payment.paid_at,
+        }
+
+    def get_actions(self, obj):
+        return order_admin_actions(obj)
+
 
 class PaymentAdminSerializer(serializers.ModelSerializer):
     order_id = serializers.IntegerField(source="order.id", read_only=True)
     order_status = serializers.CharField(source="order.status", read_only=True)
-    username = serializers.CharField(source="order.user.username", read_only=True)
+    order_created_at = serializers.DateTimeField(source="order.created_at", read_only=True)
+    customer = serializers.SerializerMethodField()
 
     class Meta:
         model = Payment
@@ -363,23 +474,17 @@ class PaymentAdminSerializer(serializers.ModelSerializer):
             "id",
             "order_id",
             "order_status",
-            "username",
+            "order_created_at",
+            "customer",
             "amount",
             "method",
             "status",
             "paid_at",
-            "token_ws",
         ]
-        read_only_fields = [
-            "id",
-            "order_id",
-            "order_status",
-            "username",
-            "amount",
-            "method",
-            "paid_at",
-            "token_ws",
-        ]
+        read_only_fields = fields
+
+    def get_customer(self, obj):
+        return customer_summary(obj.order.user)
 
 
 PROMO_IMAGE_RE = re.compile(r"^/categorias/[a-z0-9-]+\.jpg$")

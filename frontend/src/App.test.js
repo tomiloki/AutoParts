@@ -12,6 +12,8 @@ import Catalog from './pages/catalog';
 import AdminLayout from './pages/admin/AdminLayout';
 import AdminCategories from './pages/admin/AdminCategories';
 import AdminCustomers, { DistributorRequests } from './pages/admin/AdminCustomers';
+import AdminOrderDetail from './pages/admin/AdminOrderDetail';
+import AdminOrders from './pages/admin/AdminOrders';
 import AdminProductForm from './pages/admin/AdminProductForm';
 import AdminProducts from './pages/admin/AdminProducts';
 import AdminSummary from './pages/admin/AdminSummary';
@@ -69,8 +71,9 @@ jest.mock('./services/adminService', () => ({
   createAdminHomePromo: jest.fn(),
   updateAdminHomePromo: jest.fn(),
   deleteAdminHomePromo: jest.fn(),
-  updateAdminOrderStatus: jest.fn(),
-  updateAdminPaymentStatus: jest.fn(),
+  getAdminOrder: jest.fn(),
+  cancelAdminOrder: jest.fn(),
+  retryAdminRefund: jest.fn(),
   updateAdminUser: jest.fn(),
 }));
 
@@ -588,13 +591,47 @@ const adminProducts = [
   { ...sampleProduct, id: 4, name: 'Embrague Sachs', sku: 'AP-4', brand: 'Sachs', internal_code: 'E4', category: null, is_active: false, price: '90000.00', sale_price: null, quantity: 9 },
 ];
 
-function mockAdminData({ users = [] } = {}) {
-  adminService.getAdminMetrics.mockResolvedValue({
-    orders_total: 4, orders_pending: 1, orders_completed: 2, users_total: 3, products_total: 3, stock_critical: 2, revenue_paid: 45000,
+function salesReport(days = 30) {
+  const daily = Array.from({ length: days }, (_, index) => {
+    const date = new Date(2026, 10, 9 + index);
+    const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    return { date: iso, revenue: index === days - 1 ? 150000 : 0, orders: index === days - 1 ? 3 : 0 };
   });
+  return {
+    period: { days, start: daily[0].date, end: daily[days - 1].date },
+    current: {
+      revenue: 150000, orders: 3, average_ticket: 50000,
+      b2c: { revenue: 100000, orders: 2 }, b2b: { revenue: 50000, orders: 1 },
+    },
+    previous: {
+      revenue: 100000, orders: 3, average_ticket: 33333,
+      b2c: { revenue: 100000, orders: 3 }, b2b: { revenue: 0, orders: 0 },
+    },
+    daily,
+    top_products: [
+      { id: 2, name: 'Pastillas de freno', sku: 'AP-2', units: 4, revenue: 90000 },
+      { id: 1, name: 'Filtro de aceite Bosch', sku: 'AP-1', units: 6, revenue: 60000 },
+    ],
+    pending: { orders_awaiting_payment: 1, refunds_pending: 1 },
+  };
+}
+
+const adminOrder = {
+  id: 9,
+  created_at: '2026-12-07T15:30:00-03:00',
+  status: 'pendiente',
+  customer: { id: 7, username: 'taller', name: 'Taller Pérez', email: 't@example.com', role: 'customer', company: null },
+  segment: 'b2c',
+  units: 2,
+  total: 16000,
+  payment_status: null,
+};
+
+function mockAdminData({ users = [] } = {}) {
+  adminService.getAdminMetrics.mockImplementation(async (days) => salesReport(days));
   adminService.getAdminProducts.mockResolvedValue(adminProducts);
-  adminService.getAdminOrders.mockResolvedValue([{ id: 9, status: 'pendiente', total: '8000.00', user: { username: 'cliente' } }]);
-  adminService.getAdminPayments.mockResolvedValue([]);
+  adminService.getAdminOrders.mockResolvedValue({ count: 1, next: null, previous: null, results: [adminOrder] });
+  adminService.getAdminPayments.mockResolvedValue({ count: 0, next: null, previous: null, results: [] });
   adminService.getAdminUsers.mockResolvedValue(users);
   adminService.getAdminCategories.mockResolvedValue([{ id: 1, name: 'Filtros' }, { id: 2, name: 'Frenos' }, { id: 4, name: 'Embragues' }]);
   adminService.getAdminHomePromos.mockResolvedValue([]);
@@ -606,6 +643,8 @@ function renderAdmin(route) {
       <Routes>
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminSummary />} />
+          <Route path="pedidos" element={<AdminOrders />} />
+          <Route path="pedidos/:id" element={<AdminOrderDetail />} />
           <Route path="productos" element={<AdminProducts />} />
           <Route path="categorias" element={<AdminCategories />} />
           <Route path="productos/nuevo" element={<AdminProductForm />} />
@@ -626,7 +665,9 @@ test('admin summary lists what needs attention and the sidebar marks the section
   const tasks = await screen.findByTestId('admin-tasks');
   expect(within(tasks).getByRole('link', { name: '1 solicitud de distribuidor por revisar' })).toHaveAttribute('href', '/admin/clientes');
   expect(within(tasks).getByRole('link', { name: '2 productos con 5 unidades o menos' })).toHaveAttribute('href', '/admin/productos?stock=bajo');
-  expect(within(tasks).getByRole('link', { name: '1 pedido esperando pago' })).toBeInTheDocument();
+  expect(await within(tasks).findByRole('link', { name: '1 pedido esperando pago' })).toHaveAttribute('href', '/admin/pedidos');
+  expect(within(tasks).getByRole('link', { name: '1 reembolso que Transbank no aceptó' }))
+    .toHaveAttribute('href', '/admin/pedidos?vista=pagos&estado=reembolso_pendiente');
 
   const sidebar = screen.getByRole('navigation', { name: 'Secciones de administración' });
   expect(within(sidebar).getByRole('link', { name: /Resumen/ })).toHaveClass('is-active');
@@ -649,9 +690,11 @@ test('admin products filters by search, stock and offers', async () => {
   expect(screen.queryByTestId('admin-product-1')).not.toBeInTheDocument();
 
   fireEvent.change(screen.getByRole('searchbox', { name: /^Buscar productos/ }), { target: { value: '' } });
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Solo en oferta' }));
+  fireEvent.change(screen.getByRole('combobox', { name: /^Oferta/ }), { target: { value: '1' } });
   expect(screen.getByTestId('admin-product-2')).toBeInTheDocument();
   expect(screen.queryByTestId('admin-product-1')).not.toBeInTheDocument();
+  fireEvent.change(screen.getByRole('combobox', { name: /^Oferta/ }), { target: { value: 'pausadas' } });
+  expect(screen.queryByTestId('admin-product-2')).not.toBeInTheDocument();
 });
 
 test('admin product form picks a brand from the list and only publishes products with a category', async () => {
@@ -667,6 +710,13 @@ test('admin product form picks a brand from the list and only publishes products
   ]);
   expect(brand).toHaveValue('Sachs');
 
+  const saleActive = screen.getByTestId('admin-product-sale-active');
+  expect(saleActive).toBeDisabled();
+  fireEvent.change(within(form).getByRole('spinbutton', { name: /^Precio de oferta/ }), { target: { value: '80000' } });
+  expect(saleActive).toBeEnabled();
+  fireEvent.click(saleActive);
+  expect(within(form).getByText('Pausada: se guarda el precio de oferta, pero la tienda cobra el normal.')).toBeInTheDocument();
+
   const published = screen.getByTestId('admin-product-active');
   expect(published).toBeDisabled();
   expect(published).not.toBeChecked();
@@ -680,7 +730,7 @@ test('admin product form picks a brand from the list and only publishes products
   fireEvent.click(within(form).getByRole('button', { name: 'Guardar cambios' }));
 
   await waitFor(() => expect(adminService.updateAdminProduct).toHaveBeenCalledWith(4, expect.objectContaining({
-    brand: 'Bosch', category_id: 2, is_active: true,
+    brand: 'Bosch', category_id: 2, is_active: true, sale_price: 80000, sale_active: false,
   })));
 });
 
@@ -700,19 +750,116 @@ test('admin categories renames a category and warns that deleting it hides its p
   mockAdminData();
   adminService.updateAdminCategory.mockResolvedValue({});
   adminService.deleteAdminCategory.mockResolvedValue({ hidden_products: 2 });
-  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
 
   renderAdmin('/admin/categorias');
 
-  const filtros = await screen.findByTestId('admin-category-1');
+  // Escape cierra la ventana sin borrar nada.
+  const embragues = await screen.findByTestId('admin-category-4');
+  fireEvent.click(within(embragues).getByRole('button', { name: 'Eliminar' }));
+  fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+  const filtros = screen.getByTestId('admin-category-1');
   fireEvent.click(within(filtros).getByRole('button', { name: 'Eliminar' }));
-  expect(confirm.mock.calls[0][0]).toContain('Sus 2 productos quedarán ocultos en la tienda hasta que les asignes otra categoría');
+  const dialog = await screen.findByRole('dialog', { name: 'Eliminar la categoría "Filtros"' });
+  expect(dialog).toHaveTextContent('Sus 2 productos quedarán ocultos en la tienda hasta que les asignes otra categoría');
+  const submit = within(dialog).getByRole('button', { name: 'Eliminar categoría' });
+  expect(submit).toBeDisabled();
+  const word = within(dialog).getByRole('textbox', { name: /Escribe eliminar para confirmar/ });
+  fireEvent.change(word, { target: { value: 'elimina' } });
+  expect(submit).toBeDisabled();
+  fireEvent.change(word, { target: { value: ' Eliminar ' } });
+  fireEvent.click(submit);
   await waitFor(() => expect(adminService.deleteAdminCategory).toHaveBeenCalledWith(1));
-  confirm.mockRestore();
+  expect(adminService.deleteAdminCategory).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
   fireEvent.click(within(filtros).getByRole('button', { name: 'Renombrar' }));
   fireEvent.change(within(filtros).getByRole('textbox', { name: 'Nuevo nombre para Filtros' }), { target: { value: 'Filtros y aceites' } });
   fireEvent.click(within(filtros).getByRole('button', { name: 'Guardar' }));
 
   await waitFor(() => expect(adminService.updateAdminCategory).toHaveBeenCalledWith(1, { name: 'Filtros y aceites' }));
+});
+
+test('admin summary compares sales with the previous period and changes the period', async () => {
+  mockAdminData();
+
+  renderAdmin('/admin');
+
+  const kpis = await screen.findByTestId('admin-kpis');
+  const [sales, orders, ticket] = within(kpis).getAllByRole('article');
+  expect(sales).toHaveTextContent('Ventas$150.000');
+  expect(sales).toHaveTextContent('+50 % vs. los 30 días anteriores');
+  expect(orders).toHaveTextContent('= Igual que los 30 días anteriores');
+  expect(ticket).toHaveTextContent('$50.000');
+  expect(adminService.getAdminMetrics).toHaveBeenCalledWith(30);
+
+  expect(screen.getByRole('img', { name: /Clientes finales: \$100\.000 \(67 %\); Distribuidores: \$50\.000 \(33 %\)/ })).toBeInTheDocument();
+  const top = screen.getByTestId('admin-top-products');
+  expect(within(top).getAllByRole('link').map((link) => link.textContent)).toEqual(['Pastillas de freno', 'Filtro de aceite Bosch']);
+  expect(screen.getByTestId('admin-sales-chart')).toBeInTheDocument();
+  expect(screen.getByText('Ver como tabla')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: '7 días' }));
+  await waitFor(() => expect(adminService.getAdminMetrics).toHaveBeenLastCalledWith(7));
+  expect(await screen.findAllByText(/vs\. los 7 días anteriores/)).toHaveLength(2);
+  expect(screen.getByRole('button', { name: '7 días' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('admin orders filter through the API and payments live in their own tab', async () => {
+  mockAdminData();
+
+  renderAdmin('/admin/pedidos');
+
+  const row = await screen.findByTestId('admin-order-9');
+  expect(row).toHaveTextContent('Taller Pérez');
+  expect(row).toHaveTextContent('Cliente final');
+  expect(row).toHaveTextContent('Pendiente de pago');
+  expect(within(row).getByRole('link', { name: '#9' })).toHaveAttribute('href', '/admin/pedidos/9');
+  expect(adminService.getAdminOrders).toHaveBeenLastCalledWith({});
+
+  fireEvent.change(screen.getByRole('combobox', { name: /^Estado del pedido/ }), { target: { value: 'completado' } });
+  await waitFor(() => expect(adminService.getAdminOrders).toHaveBeenLastCalledWith({ status: 'completado' }));
+  fireEvent.change(screen.getByRole('combobox', { name: /^Tipo de cliente/ }), { target: { value: 'b2b' } });
+  await waitFor(() => expect(adminService.getAdminOrders).toHaveBeenLastCalledWith({ status: 'completado', segment: 'b2b' }));
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar pedidos' }), { target: { value: '#9' } });
+  await waitFor(() => expect(adminService.getAdminOrders).toHaveBeenLastCalledWith({ q: '#9', status: 'completado', segment: 'b2b' }));
+
+  expect(screen.getByRole('tab', { name: 'Pedidos' })).toHaveAttribute('aria-selected', 'true');
+  fireEvent.click(screen.getByRole('tab', { name: 'Pagos' }));
+  expect(screen.getByRole('tab', { name: 'Pagos' })).toHaveAttribute('aria-selected', 'true');
+  expect(await screen.findByText('Todavía no hay pagos.')).toBeInTheDocument();
+  expect(adminService.getAdminPayments).toHaveBeenLastCalledWith({});
+  expect(screen.queryByRole('combobox', { name: /^Tipo de cliente/ })).not.toBeInTheDocument();
+});
+
+test('admin order detail only offers the actions its status allows', async () => {
+  mockAdminData();
+  const detail = {
+    ...adminOrder,
+    items: [{ id: 1, product_id: 1, name: 'Filtro de aceite Bosch', sku: 'AP-1', brand: 'Bosch', quantity: 2, unit_price: 8000, subtotal: 16000 }],
+    prices_include_tax: true,
+    net_amount: 13445,
+    tax_amount: 2555,
+    payment: null,
+    actions: ['cancel'],
+  };
+  adminService.getAdminOrder.mockResolvedValue(detail);
+  adminService.cancelAdminOrder.mockResolvedValue({ ...detail, status: 'cancelado', actions: [] });
+
+  renderAdmin('/admin/pedidos/9');
+
+  expect(await screen.findByRole('heading', { name: 'Pedido #9' })).toBeInTheDocument();
+  expect(adminService.getAdminOrder).toHaveBeenCalledWith('9');
+  expect(screen.getByTestId('admin-order-totals')).toHaveTextContent('Neto$13.445IVA (19 %)$2.555Total$16.000');
+  expect(screen.getByText('El cliente todavía no inicia el pago.')).toBeInTheDocument();
+  expect(screen.queryByTestId('admin-order-action-retry_refund')).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByTestId('admin-order-action-cancel'));
+  const dialog = await screen.findByRole('dialog', { name: 'Cancelar el pedido #9' });
+  expect(within(dialog).getByRole('button', { name: 'Volver' })).toHaveFocus();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar pedido' }));
+  await waitFor(() => expect(adminService.cancelAdminOrder).toHaveBeenCalledWith(9));
+  expect(await screen.findByText('Cancelado')).toBeInTheDocument();
+  expect(screen.queryByTestId('admin-order-action-cancel')).not.toBeInTheDocument();
 });

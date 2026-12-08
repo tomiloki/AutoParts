@@ -8,6 +8,7 @@ import {
 } from '../../services/adminService';
 import { CATEGORY_IMAGE_SLUGS } from '../../utils/categoryImages';
 import { AdminPageHeader } from './AdminLayout';
+import { useConfirm } from './ConfirmDialog';
 
 export const PROMO_KINDS = [
   ['oferta', 'Oferta'],
@@ -174,6 +175,7 @@ export function PromoManager({
 }
 
 export default function AdminHomePromos() {
+  const [dialog, confirm] = useConfirm();
   const { products, promos, run } = useOutletContext();
   const nextPosition = () => String(promos.length + 1);
   const [form, setForm] = useState(() => ({ ...INITIAL_PROMO_FORM, position: nextPosition() }));
@@ -224,7 +226,13 @@ export default function AdminHomePromos() {
     });
 
   const remove = async (promo) => {
-    if (!window.confirm(`¿Eliminar la tarjeta "${promo.title}"?`)) return;
+    const confirmed = await confirm({
+      title: 'Eliminar tarjeta',
+      message: <p>La tarjeta <strong>{promo.title}</strong> deja de mostrarse en la portada y se borra.</p>,
+      confirmLabel: 'Eliminar tarjeta',
+      danger: true,
+    });
+    if (!confirmed) return;
     const ok = await run(() => deleteAdminHomePromo(promo.id), {
       success: 'Tarjeta eliminada',
       error: 'No fue posible eliminar la tarjeta.',
@@ -234,6 +242,7 @@ export default function AdminHomePromos() {
 
   return (
     <>
+      {dialog}
       <AdminPageHeader
         title="Portada"
         description={`Las tarjetas bajo el banner de la portada. Se muestran las ${PROMO_SLOTS} primeras activas, en orden: úsalas para una oferta, una marca, una liquidación o una temporada. Si eliges un producto, la tarjeta muestra su precio vigente y lleva a su ficha; el enlace se usa si no hay producto o si se agota.`}

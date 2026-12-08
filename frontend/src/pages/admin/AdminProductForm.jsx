@@ -13,6 +13,7 @@ export const EMPTY_PRODUCT = {
   category_id: '',
   price: '',
   sale_price: '',
+  sale_active: true,
   quantity: '',
   description: '',
   is_active: true,
@@ -29,6 +30,7 @@ function formFromProduct(product) {
     category_id: String(categoryIdFor(product)),
     price: String(Math.round(product.price)),
     sale_price: product.sale_price == null ? '' : String(Math.round(product.sale_price)),
+    sale_active: product.sale_active !== false,
     quantity: String(product.quantity),
     description: product.description || '',
     is_active: product.is_active !== false,
@@ -113,6 +115,7 @@ export default function AdminProductForm() {
 
   const set = (field) => (event) => setForm((prev) => ({ ...prev, [field]: event.target.value }));
   const hasCategory = form.category_id !== '';
+  const hasSalePrice = form.sale_price !== '';
 
   const submit = async (event) => {
     event.preventDefault();
@@ -125,7 +128,8 @@ export default function AdminProductForm() {
       category_id: hasCategory ? Number(form.category_id) : null,
       is_active: hasCategory && form.is_active,
       price: Number(form.price),
-      sale_price: form.sale_price === '' ? null : Number(form.sale_price),
+      sale_price: hasSalePrice ? Number(form.sale_price) : null,
+      sale_active: form.sale_active,
       quantity: Number(form.quantity),
     };
     const ok = await run(
@@ -186,6 +190,27 @@ export default function AdminProductForm() {
         <Field label="Stock" error={errors.quantity}>
           <input type="number" min="0" step="1" inputMode="numeric" value={form.quantity} onChange={set('quantity')} required />
         </Field>
+        <div className="admin-field admin-sale-toggle">
+          Oferta
+          <label className="admin-check">
+            <input
+              type="checkbox"
+              checked={hasSalePrice && form.sale_active}
+              disabled={!hasSalePrice}
+              onChange={(event) => setForm((prev) => ({ ...prev, sale_active: event.target.checked }))}
+              data-testid="admin-product-sale-active"
+            />
+            Oferta activa
+          </label>
+          <span className="admin-field-hint">
+            {!hasSalePrice
+              ? 'Escribe un precio de oferta para activarla.'
+              : form.sale_active
+                ? 'La tienda cobra el precio de oferta.'
+                : 'Pausada: se guarda el precio de oferta, pero la tienda cobra el normal.'}
+          </span>
+          {errors.sale_active && <span className="admin-field-error">{errors.sale_active}</span>}
+        </div>
         <Field label="Descripción" error={errors.description} wide>
           <textarea value={form.description} onChange={set('description')} rows={4} />
         </Field>

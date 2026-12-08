@@ -6,6 +6,7 @@ import { ROLE_LABELS, labelFor } from '../../constants/labels';
 import { updateAdminUser } from '../../services/adminService';
 import { formatRut } from '../../components/CompanyFields';
 import { AdminPageHeader } from './AdminLayout';
+import { useConfirm } from './ConfirmDialog';
 import { USER_ROLES } from './useAdminData';
 
 function formatDate(value) {
@@ -82,6 +83,7 @@ export function DistributorRequests({ users, onApprove, onReject }) {
 }
 
 export default function AdminCustomers() {
+  const [dialog, confirm] = useConfirm();
   const { users, run } = useOutletContext();
   const [query, setQuery] = useState('');
   const [role, setRole] = useState('');
@@ -100,18 +102,32 @@ export default function AdminCustomers() {
     run(() => updateAdminUser(user.id, payload), { success, error: 'No fue posible actualizar la cuenta.' });
 
   const approve = (user) => update(user, { role: 'distributor' }, `${user.username} ahora es distribuidor`);
-  const reject = (user) => {
-    if (!window.confirm(`¿Rechazar la solicitud de ${user.username}? Podrá volver a enviarla.`)) return;
-    update(user, { distributor_requested: false }, 'Solicitud rechazada');
+  const reject = async (user) => {
+    const confirmed = await confirm({
+      title: 'Rechazar solicitud',
+      message: <p>{user.username} seguirá comprando como cliente final y podrá volver a enviar la solicitud.</p>,
+      confirmLabel: 'Rechazar solicitud',
+      danger: true,
+    });
+    if (confirmed) update(user, { distributor_requested: false }, 'Solicitud rechazada');
   };
   const changeRole = (user, nextRole) => update(user, { role: nextRole }, 'Rol actualizado');
-  const changeActive = (user, isActive) => {
-    if (!isActive && !window.confirm(`¿Desactivar la cuenta de ${user.username}? No podrá iniciar sesión.`)) return;
+  const changeActive = async (user, isActive) => {
+    if (!isActive) {
+      const confirmed = await confirm({
+        title: 'Desactivar cuenta',
+        message: <p>{user.username} no podrá iniciar sesión hasta que vuelvas a activar su cuenta.</p>,
+        confirmLabel: 'Desactivar cuenta',
+        danger: true,
+      });
+      if (!confirmed) return;
+    }
     update(user, { is_active: isActive }, isActive ? 'Cuenta activada' : 'Cuenta desactivada');
   };
 
   return (
     <>
+      {dialog}
       <AdminPageHeader title="Clientes" description="Cuentas de la tienda y solicitudes para comprar como distribuidor." />
 
       <DistributorRequests users={users} onApprove={approve} onReject={reject} />

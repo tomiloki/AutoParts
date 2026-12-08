@@ -3,9 +3,12 @@
   gap: var(--space-5);
 }
 
+/* Un toque de color: el naranja de la marca se desvanece desde la derecha. */
 .about-hero {
   border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  background:
+    radial-gradient(circle at 100% 0, var(--accent-soft), transparent 60%),
+    var(--surface);
 }
 
 .about-hero-inner {
@@ -78,7 +81,21 @@
 }
 
 .about-facts div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
   padding: var(--space-4) var(--space-5);
+}
+
+.fact-icon {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .about-facts div + div {
@@ -105,7 +122,31 @@
 }
 
 .pillar {
+  --pillar-color: var(--accent);
+  --pillar-soft: var(--accent-soft);
   padding: var(--space-5);
+  border-top: 3px solid var(--pillar-color);
+}
+
+.pillar.is-blue {
+  --pillar-color: #2f5f98;
+  --pillar-soft: #eaf1fa;
+}
+
+.pillar.is-green {
+  --pillar-color: var(--success);
+  --pillar-soft: var(--success-soft);
+}
+
+.pillar-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--pillar-soft);
+  color: var(--pillar-color);
 }
 
 .pillar h3 {
@@ -132,7 +173,7 @@
 .about-cta {
   padding: var(--space-6) var(--space-5);
   text-align: center;
-  background: var(--surface-muted);
+  background: linear-gradient(180deg, var(--accent-soft), var(--surface) 75%);
 }
 
 .about-cta h2 {
