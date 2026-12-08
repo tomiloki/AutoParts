@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronDown, LogOut, Menu, Search, ShoppingCart, User } from 'lucide-react';
 
 import { useAuth } from '../context/authContext';
@@ -10,6 +10,18 @@ import '../styles/navbar.css';
 
 const NAV_HIDE_FROM = 120;
 const SCROLL_TOLERANCE = 8;
+
+// Qué enlace de la fila de navegación corresponde a la página actual.
+export function activeNavKey(pathname, search) {
+  if (pathname === '/catalog') {
+    return new URLSearchParams(search).get('ofertas') === '1' ? 'offers' : 'catalog';
+  }
+  if (pathname.startsWith('/distribuidores')) return 'distributors';
+  if (pathname.startsWith('/about')) return 'about';
+  if (pathname.startsWith('/contact')) return 'contact';
+  if (pathname.startsWith('/admin-app')) return 'admin';
+  return '';
+}
 
 function normalize(value = '') {
   return value
@@ -29,6 +41,12 @@ export default function Navbar() {
   const headerRef = useRef(null);
   const navRef = useRef(null);
   const navigate = useNavigate();
+  const location = useLocation();
+  const activeKey = activeNavKey(location.pathname, location.search);
+  const navLinkProps = (key) => ({
+    className: `nav-link${activeKey === key ? ' is-active' : ''}`,
+    'aria-current': activeKey === key ? 'page' : undefined,
+  });
 
   // Al bajar se esconde la fila de navegación y al subir vuelve; la fila principal queda fija.
   useEffect(() => {
@@ -246,15 +264,17 @@ export default function Navbar() {
           </div>
 
           <div className="nav-links">
-            <Link to="/catalog" className="nav-link">Catálogo</Link>
-            <Link to="/catalog?ofertas=1" className="nav-link nav-link-offers" data-testid="nav-offers-link">Ofertas</Link>
+            <Link to="/catalog" {...navLinkProps('catalog')}>Catálogo</Link>
+            <Link to="/catalog?ofertas=1" {...navLinkProps('offers')} data-testid="nav-offers-link">Ofertas</Link>
             {!isB2B && (
-              <Link to="/register?tipo=distribuidor" className="nav-link">Distribuidores</Link>
+              <Link to="/distribuidores" {...navLinkProps('distributors')} data-testid="nav-distributors-link">
+                Distribuidores
+              </Link>
             )}
-            <Link to="/about" className="nav-link" data-testid="nav-about-link">Nosotros</Link>
-            <Link to="/contact" className="nav-link" data-testid="nav-contact-link">Contacto</Link>
+            <Link to="/about" {...navLinkProps('about')} data-testid="nav-about-link">Nosotros</Link>
+            <Link to="/contact" {...navLinkProps('contact')} data-testid="nav-contact-link">Contacto</Link>
             {isLoggedIn && role === 'admin' && (
-              <Link to="/admin-app" className="nav-link" data-testid="nav-admin-link">Backoffice</Link>
+              <Link to="/admin-app" {...navLinkProps('admin')} data-testid="nav-admin-link">Backoffice</Link>
             )}
           </div>
         </div>

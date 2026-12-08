@@ -5,7 +5,20 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 import re
 
-from .models import CartItem, Category, HomePromo, Order, OrderItem, Payment, Product, User
+from django.core.exceptions import ValidationError as DjangoValidationError
+
+from .models import (
+    CartItem,
+    Category,
+    DistributorApplication,
+    HomePromo,
+    Order,
+    OrderItem,
+    Payment,
+    Product,
+    User,
+)
+from .validators import validate_phone, validate_rut
 from .services import (
     compute_b2b_price,
     compute_order_amounts,
@@ -112,6 +125,44 @@ class ProductAdminSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class DistributorApplicationSerializer(serializers.ModelSerializer):
+    region_label = serializers.CharField(source="get_region_display", read_only=True)
+
+    class Meta:
+        model = DistributorApplication
+        fields = [
+            "business_name",
+            "rut",
+            "business_activity",
+            "address",
+            "commune",
+            "region",
+            "region_label",
+            "phone",
+            "submitted_at",
+        ]
+        read_only_fields = ["region_label", "submitted_at"]
+
+    def validate_rut(self, value):
+        try:
+            return validate_rut(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages[0])
+
+    def validate_phone(self, value):
+        try:
+            return validate_phone(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages[0])
+
+
+def save_distributor_application(user, data):
+    """Guarda (o actualiza) los datos de la empresa y deja la solicitud pendiente."""
+    DistributorApplication.objects.update_or_create(user=user, defaults=data)
+    user.distributor_requested = True
+    user.save(update_fields=["distributor_requested"])
+
+
 class UserRegisterSerializer(serializers.ModelSerializer):
     PUBLIC_ROLE_CHOICES = (
         ("customer", "Cliente"),
@@ -120,11 +171,20 @@ class UserRegisterSerializer(serializers.ModelSerializer):
 
     password = serializers.CharField(write_only=True, validators=[validate_password])
     role = serializers.ChoiceField(choices=PUBLIC_ROLE_CHOICES)
+    company = DistributorApplicationSerializer(write_only=True, required=False)
 
     class Meta:
         model = User
-        fields = ("username", "email", "password", "role", "distributor_requested")
+        fields = ("username", "email", "password", "role", "distributor_requested", "company")
         read_only_fields = ("distributor_requested",)
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        if attrs.get("role") == "distributor" and not attrs.get("company"):
+            raise serializers.ValidationError(
+                {"company": "Completa los datos de tu empresa para solicitar la cuenta de distribuidor."}
+            )
+        return attrs
 
     def validate_email(self, value):
         if User.objects.filter(email=value).exists():
@@ -133,14 +193,16 @@ class UserRegisterSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         # Quien pide cuenta de distribuidor parte como cliente hasta que un admin la apruebe.
-        wants_distributor = validated_data["role"] == "distributor"
-        return User.objects.create_user(
+        company = validated_data.pop("company", None)
+        user = User.objects.create_user(
             username=validated_data["username"],
             email=validated_data["email"],
             password=validated_data["password"],
             role="customer",
-            distributor_requested=wants_distributor,
         )
+        if validated_data["role"] == "distributor" and company:
+            save_distributor_application(user, company)
+        return user
 
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
@@ -159,6 +221,8 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class UserAdminSerializer(serializers.ModelSerializer):
+    distributor_application = DistributorApplicationSerializer(read_only=True)
+
     class Meta:
         model = User
         fields = [
@@ -167,6 +231,7 @@ class UserAdminSerializer(serializers.ModelSerializer):
             "email",
             "role",
             "distributor_requested",
+            "distributor_application",
             "is_active",
             "is_staff",
             "date_joined",

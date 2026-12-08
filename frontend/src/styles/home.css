@@ -193,9 +193,57 @@
   transition: border-color 0.15s ease, color 0.15s ease;
 }
 
-.brand-tile:hover {
+.brand-tile:hover,
+.brand-tile:focus-visible {
   border-color: var(--border-strong);
   color: var(--text);
+}
+
+/* Logos en gris; toman su color al pasar el mouse o con el foco. */
+.brand-logo {
+  display: block;
+  max-width: 72%;
+  max-height: 26px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  filter: grayscale(1);
+  opacity: 0.65;
+  transition: filter 0.2s ease, opacity 0.2s ease;
+}
+
+/* Logos más altos que anchos de proporción necesitan un poco más de alto para leerse. */
+.brand-logo-hella,
+.brand-logo-valeo,
+.brand-logo-mann,
+.brand-logo-ngk {
+  max-height: 32px;
+}
+
+.brand-tile:hover .brand-logo,
+.brand-tile:focus-visible .brand-logo {
+  filter: none;
+  opacity: 1;
+}
+
+.brand-tile-name {
+  color: var(--text-3);
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transition: color 0.2s ease;
+}
+
+.brand-tile:hover .brand-tile-name {
+  color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-logo,
+  .brand-tile-name {
+    transition: none;
+  }
 }
 
 /* Franja B2B */

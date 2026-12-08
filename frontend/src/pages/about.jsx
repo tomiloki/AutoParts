@@ -94,7 +94,7 @@ export default function Nosotros() {
             Solicita una cuenta de distribuidor. Cuando la aprobamos, ves precios
             mayoristas netos en todo el catálogo.
           </p>
-          <Link className="btn-primary" to="/register?tipo=distribuidor">
+          <Link className="btn-primary" to="/distribuidores">
             Solicitar cuenta de distribuidor
           </Link>
         </section>

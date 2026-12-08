@@ -19,6 +19,9 @@ import { addToCart, getCartItems } from './services/cartService';
 import { getCategories } from './services/categoryService';
 import { getProducts } from './services/productService';
 import { getHomePromos } from './services/promoService';
+import { getDistributorApplication, submitDistributorApplication } from './services/distributorService';
+import Distributors from './pages/distributors';
+import { activeNavKey } from './components/Navbar';
 import { commitWebpay } from './services/paymentService';
 
 jest.mock('./services/categoryService', () => ({
@@ -31,6 +34,11 @@ jest.mock('./services/productService', () => ({
 
 jest.mock('./services/promoService', () => ({
   getHomePromos: jest.fn(),
+}));
+
+jest.mock('./services/distributorService', () => ({
+  getDistributorApplication: jest.fn(),
+  submitDistributorApplication: jest.fn(),
 }));
 
 jest.mock('./services/paymentService', () => ({
@@ -333,11 +341,95 @@ test('category photo matches names with tildes', () => {
   expect(screen.getByRole('presentation')).toHaveAttribute('src', '/categorias/bujias.jpg');
 });
 
-test('register preselects the distributor account type from the home link', () => {
+test('register preselects the distributor account type and asks for the company data', () => {
   renderWithRouter(<Register />, '/register?tipo=distribuidor');
 
   expect(screen.getByTestId('register-role')).toHaveValue('distributor');
   expect(screen.getByTestId('register-distributor-hint')).toBeInTheDocument();
+  expect(screen.getByLabelText('Razón social')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('RUT de la empresa'), { target: { value: '761234560' } });
+  expect(screen.getByLabelText('RUT de la empresa')).toHaveValue('76.123.456-0');
+
+  fireEvent.change(screen.getByTestId('register-role'), { target: { value: 'customer' } });
+  expect(screen.queryByTestId('register-company')).not.toBeInTheDocument();
+});
+
+test('header highlights only the link of the current page', () => {
+  expect(activeNavKey('/catalog', '')).toBe('catalog');
+  expect(activeNavKey('/catalog', '?category=3')).toBe('catalog');
+  expect(activeNavKey('/catalog', '?ofertas=1')).toBe('offers');
+  expect(activeNavKey('/distribuidores', '')).toBe('distributors');
+  expect(activeNavKey('/', '')).toBe('');
+
+  renderWithRouter(<Navbar />, '/about');
+  expect(screen.getByTestId('nav-about-link')).toHaveClass('is-active');
+  expect(screen.getByTestId('nav-about-link')).toHaveAttribute('aria-current', 'page');
+  expect(screen.getByTestId('nav-offers-link')).not.toHaveClass('is-active');
+  expect(screen.getByTestId('nav-distributors-link')).toHaveAttribute('href', '/distribuidores');
+});
+
+test('distributors page sends logged-out visitors to log in', () => {
+  render(
+    <MemoryRouter initialEntries={['/distribuidores']}>
+      <Routes>
+        <Route path="/distribuidores" element={<Distributors />} />
+        <Route path="/login" element={<Login />} />
+      </Routes>
+    </MemoryRouter>
+  );
+
+  expect(screen.getByTestId('login-form')).toBeInTheDocument();
+  expect(screen.getByText('Inicia sesión para solicitar tu cuenta de distribuidor.')).toBeInTheDocument();
+  expect(screen.getByTestId('login-register-distributor')).toHaveAttribute('href', '/register?tipo=distribuidor');
+});
+
+test('customer sends the distributor request and sees the confirmation', async () => {
+  authContext.useAuth.mockReturnValue({ isLoggedIn: true, role: 'customer', user: { username: 'cliente' } });
+  getDistributorApplication.mockResolvedValue({ status: 'none', application: null });
+  submitDistributorApplication.mockResolvedValue({
+    status: 'pending',
+    application: { business_name: 'Repuestos del Sur SpA', rut: '76123456-0', submitted_at: '2026-12-07T12:00:00Z' },
+  });
+
+  renderWithRouter(<Distributors />, '/distribuidores');
+
+  await screen.findByTestId('distributor-form');
+  fireEvent.click(screen.getByTestId('distributor-submit'));
+  expect(submitDistributorApplication).not.toHaveBeenCalled();
+  expect(screen.getAllByText('Este dato es obligatorio.')).toHaveLength(7);
+
+  const values = {
+    'Razón social': 'Repuestos del Sur SpA',
+    'RUT de la empresa': '761234560',
+    Giro: 'Venta de repuestos',
+    'Dirección': 'Av. Matta 1234',
+    Comuna: 'Santiago',
+    'Región': 'metropolitana',
+    'Teléfono de contacto': '+56 9 1234 5678',
+  };
+  Object.entries(values).forEach(([label, value]) => {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  });
+  fireEvent.click(screen.getByTestId('distributor-submit'));
+
+  const sent = await screen.findByTestId('distributor-sent');
+  expect(submitDistributorApplication).toHaveBeenCalledWith(expect.objectContaining({ rut: '76.123.456-0', region: 'metropolitana' }));
+  expect(within(sent).getByText('Repuestos del Sur SpA')).toBeInTheDocument();
+  expect(within(sent).getByRole('link', { name: 'Volver al inicio' })).toHaveAttribute('href', '/');
+});
+
+test('distributors page shows a pending request instead of the form', async () => {
+  authContext.useAuth.mockReturnValue({ isLoggedIn: true, role: 'customer', user: { username: 'cliente' } });
+  getDistributorApplication.mockResolvedValue({
+    status: 'pending',
+    application: { business_name: 'Taller Norte', rut: '761234560', submitted_at: '2026-12-07T12:00:00Z' },
+  });
+
+  renderWithRouter(<Distributors />, '/distribuidores');
+
+  const pending = await screen.findByTestId('distributor-pending');
+  expect(within(pending).getByText('Taller Norte')).toBeInTheDocument();
+  expect(screen.queryByTestId('distributor-form')).not.toBeInTheDocument();
 });
 
 test('home links each category to the filtered catalog and shows featured products', async () => {

@@ -1,0 +1,168 @@
+/* Solicitud de cuenta de distribuidor */
+
+.distributor-page {
+  padding-top: var(--space-6);
+  padding-bottom: var(--space-7);
+}
+
+.distributor-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.distributor-kicker {
+  margin: 0;
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.distributor-intro h1 {
+  margin: var(--space-2) 0 var(--space-3);
+  font-size: 1.8rem;
+  line-height: 1.2;
+}
+
+.distributor-intro p {
+  margin: 0;
+  color: var(--text-2);
+  line-height: 1.55;
+}
+
+.distributor-benefits {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.distributor-benefits li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text);
+  font-size: 0.95rem;
+}
+
+.distributor-benefits svg {
+  flex: none;
+  color: var(--success);
+}
+
+.auth-card.distributor-card {
+  max-width: none;
+}
+
+.distributor-card h2 {
+  margin: 0 0 var(--space-4);
+  font-size: 1.15rem;
+}
+
+.company-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-3);
+}
+
+.company-field-wide {
+  grid-column: 1 / -1;
+}
+
+.distributor-status {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  text-align: center;
+}
+
+.distributor-status h1 {
+  margin: var(--space-3) 0 var(--space-3);
+  font-size: 1.5rem;
+}
+
+.distributor-status p {
+  margin: 0 0 var(--space-3);
+  color: var(--text-2);
+  line-height: 1.55;
+}
+
+.distributor-status .btn-primary {
+  margin-top: var(--space-3);
+}
+
+.distributor-status.success .distributor-status-icon {
+  color: var(--success);
+}
+
+.distributor-status.pending .distributor-status-icon {
+  color: var(--accent);
+}
+
+.distributor-summary {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  text-align: left;
+}
+
+.distributor-summary div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.distributor-summary dt {
+  color: var(--text-3);
+}
+
+.distributor-summary dd {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.distributor-skeleton {
+  height: 420px;
+  border-radius: var(--radius-lg);
+}
+
+@media (max-width: 860px) {
+  .distributor-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .company-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.auth-card.auth-card--company {
+  max-width: 640px;
+}
+
+.register-company {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-4) var(--space-4) 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.register-company legend {
+  padding: 0 var(--space-2);
+  color: var(--text);
+  font-size: 0.92rem;
+  font-weight: 600;
+}

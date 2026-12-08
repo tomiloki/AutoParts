@@ -170,6 +170,52 @@ class User(AbstractUser):
         return f"{self.username} ({self.role})"
 
 
+CHILE_REGIONS = (
+    ("arica", "Arica y Parinacota"),
+    ("tarapaca", "Tarapacá"),
+    ("antofagasta", "Antofagasta"),
+    ("atacama", "Atacama"),
+    ("coquimbo", "Coquimbo"),
+    ("valparaiso", "Valparaíso"),
+    ("metropolitana", "Metropolitana de Santiago"),
+    ("ohiggins", "Libertador General Bernardo O'Higgins"),
+    ("maule", "Maule"),
+    ("nuble", "Ñuble"),
+    ("biobio", "Biobío"),
+    ("araucania", "La Araucanía"),
+    ("los_rios", "Los Ríos"),
+    ("los_lagos", "Los Lagos"),
+    ("aysen", "Aysén del General Carlos Ibáñez del Campo"),
+    ("magallanes", "Magallanes y de la Antártica Chilena"),
+)
+
+
+class DistributorApplication(models.Model):
+    """Datos de la empresa con que un cliente pide cuenta de distribuidor."""
+
+    user = models.OneToOneField(
+        "User",
+        on_delete=models.CASCADE,
+        related_name="distributor_application",
+        verbose_name=_("Usuario"),
+    )
+    business_name = models.CharField(max_length=120, verbose_name=_("Razon social"))
+    rut = models.CharField(max_length=12, verbose_name=_("RUT empresa"))
+    business_activity = models.CharField(max_length=120, verbose_name=_("Giro"))
+    address = models.CharField(max_length=200, verbose_name=_("Direccion"))
+    commune = models.CharField(max_length=80, verbose_name=_("Comuna"))
+    region = models.CharField(max_length=20, choices=CHILE_REGIONS, verbose_name=_("Region"))
+    phone = models.CharField(max_length=20, verbose_name=_("Telefono"))
+    submitted_at = models.DateTimeField(auto_now=True, verbose_name=_("Fecha de envio"))
+
+    class Meta:
+        verbose_name = _("Solicitud de distribuidor")
+        verbose_name_plural = _("Solicitudes de distribuidor")
+
+    def __str__(self):
+        return f"{self.business_name} ({self.rut})"
+
+
 class Order(models.Model):
     STATUS_PENDING = "pendiente"
     STATUS_PAYMENT_IN_PROGRESS = "pago_en_proceso"

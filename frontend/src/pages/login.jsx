@@ -13,6 +13,7 @@ export default function Login() {
   const successMessage = location.state?.message || '';
   const notice = location.state?.notice || '';
   const redirectTo = location.state?.from || '/catalog';
+  const distributorSignup = Boolean(location.state?.distributorSignup);
   const [form, setForm] = useState({ username: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -123,7 +124,14 @@ export default function Login() {
         </form>
 
         <p className="alternative">
-          ¿No tienes cuenta? <Link to="/register" className="link">Regístrate aquí</Link>
+          ¿No tienes cuenta?{' '}
+          {distributorSignup ? (
+            <Link to="/register?tipo=distribuidor" className="link" data-testid="login-register-distributor">
+              Crea una cuenta de distribuidor
+            </Link>
+          ) : (
+            <Link to="/register" className="link">Regístrate aquí</Link>
+          )}
         </p>
       </div>
     </main>

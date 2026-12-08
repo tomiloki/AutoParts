@@ -271,6 +271,17 @@ export function UsersTable({ onActiveChange, onRejectDistributor, onRoleChange, 
                 </td>
                 <td>
                   {user.distributor_requested ? (
+                    <div className="distributor-request">
+                    {user.distributor_application && (
+                      <p className="distributor-request-company" data-testid={`distributor-company-${user.id}`}>
+                        <strong>{user.distributor_application.business_name}</strong>
+                        {' · RUT '}{user.distributor_application.rut}
+                        <br />
+                        {user.distributor_application.business_activity}
+                        {' · '}{user.distributor_application.commune}, {user.distributor_application.region_label}
+                        {' · '}{user.distributor_application.phone}
+                      </p>
+                    )}
                     <div className="table-actions">
                       <button
                         type="button"
@@ -288,6 +299,7 @@ export function UsersTable({ onActiveChange, onRejectDistributor, onRoleChange, 
                       >
                         Rechazar
                       </button>
+                    </div>
                     </div>
                   ) : (
                     '-'

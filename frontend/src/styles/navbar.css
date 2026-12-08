@@ -300,7 +300,7 @@
   }
 }
 
-.nav-link-offers {
+.nav-link.is-active {
   color: var(--accent);
   font-weight: 600;
 }

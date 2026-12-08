@@ -11,14 +11,16 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .models import CartItem, Category, HomePromo, Order, OrderItem, Payment, Product, User
+from .models import CartItem, Category, DistributorApplication, HomePromo, Order, OrderItem, Payment, Product, User
 from .permissions import IsAdminRole
 from .services import expire_stale_orders, has_b2b_pricing, unit_price_for
+from .serializers import save_distributor_application
 from .throttling import SpanishThrottleMixin
 from .serializers import (
     CartItemSerializer,
     CategorySerializer,
     CustomTokenObtainPairSerializer,
+    DistributorApplicationSerializer,
     HomePromoAdminSerializer,
     HomePromoSerializer,
     OrderAdminSerializer,
@@ -255,6 +257,47 @@ class UserProfileView(APIView):
         return Response(serializer.data)
 
 
+class DistributorApplicationView(APIView):
+    """Solicitud de cuenta de distribuidor del usuario conectado.
+
+    Estados: none (no ha pedido), pending (en revision), rejected (un admin la rechazo y puede
+    volver a enviarla) y approved (ya tiene precios mayoristas).
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @staticmethod
+    def _payload(user):
+        application = DistributorApplication.objects.filter(user=user).first()
+        if has_b2b_pricing(user):
+            state = "approved"
+        elif user.distributor_requested:
+            state = "pending"
+        elif application:
+            state = "rejected"
+        else:
+            state = "none"
+        data = DistributorApplicationSerializer(application).data if application else None
+        return {"status": state, "application": data}
+
+    def get(self, request):
+        return Response(self._payload(request.user))
+
+    def post(self, request):
+        user = request.user
+        if has_b2b_pricing(user):
+            return Response({"detail": "Tu cuenta ya tiene precios de distribuidor."}, status=status.HTTP_400_BAD_REQUEST)
+        if user.distributor_requested:
+            return Response(
+                {"detail": "Ya tienes una solicitud en revisión."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        serializer = DistributorApplicationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        save_distributor_application(user, serializer.validated_data)
+        return Response(self._payload(user), status=status.HTTP_201_CREATED)
+
+
 class UserOrdersListView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -408,7 +451,7 @@ class AdminPaymentViewSet(viewsets.ModelViewSet):
 
 
 class AdminUserViewSet(viewsets.ModelViewSet):
-    queryset = User.objects.all().order_by("-date_joined")
+    queryset = User.objects.select_related("distributor_application").order_by("-date_joined")
     serializer_class = UserAdminSerializer
     permission_classes = [IsAuthenticated, IsAdminRole]
     http_method_names = ["get", "patch", "head", "options"]
@@ -450,7 +493,7 @@ class AdminUserViewSet(viewsets.ModelViewSet):
             # Solo se permite cerrar la solicitud (rechazo); aprobar es cambiar el rol a distribuidor.
             if self._parse_bool(request.data["distributor_requested"], "distributor_requested"):
                 return Response(
-                    {"detail": "Una solicitud de distribuidor solo la crea el propio usuario al registrarse."},
+                    {"detail": "Una solicitud de distribuidor solo la crea el propio usuario desde su cuenta."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             user.distributor_requested = False

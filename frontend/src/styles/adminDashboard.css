@@ -241,3 +241,14 @@
   color: var(--danger);
   font-size: 0.88rem;
 }
+
+.distributor-request-company {
+  margin: 0 0 var(--space-2);
+  color: var(--text-2);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.distributor-request-company strong {
+  color: var(--text);
+}

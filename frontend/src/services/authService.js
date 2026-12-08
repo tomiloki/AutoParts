@@ -1,12 +1,13 @@
 import { ACCESS_KEY, REFRESH_KEY } from "../constants/auth";
 import api from "./api";
 
-export const register = async ({ username, email, password, role }) => {
+export const register = async ({ username, email, password, role, company }) => {
   const response = await api.post("/register/", {
     username,
     email,
     password,
     role,
+    ...(company ? { company } : {}),
   });
   return response.data;
 };

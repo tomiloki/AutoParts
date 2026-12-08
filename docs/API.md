@@ -7,7 +7,7 @@
 
 ## Auth
 - `POST /api/register/`
-  - body: `username`, `email`, `password`, `role`
+  - body: `username`, `email`, `password`, `role` y, si `role=distributor`, `company` (mismos campos que la solicitud de distribuidor)
   - role permitido: `customer`, `distributor`
   - con `distributor` la cuenta se crea como `customer` y `distributor_requested=true`; el canal B2B y los precios mayoristas se habilitan cuando un admin la aprueba.
   - límite por IP: 20 registros por hora (`THROTTLE_REGISTER_RATE`); al superarlo responde `429`.
@@ -73,6 +73,15 @@ Notas:
 
 ## Perfil
 - `GET /api/users/me/`
+
+## Solicitud de distribuidor (requiere sesión)
+- `GET /api/distributor-application/`
+  - responde `status` (`none`, `pending`, `rejected` o `approved`) y `application` con los datos enviados, o `null`
+- `POST /api/distributor-application/`
+  - body: `business_name`, `rut`, `business_activity`, `address`, `commune`, `region`, `phone`
+  - el RUT se valida con su dígito verificador y se guarda como `76123456-0`; `region` es una de las 16 regiones de Chile
+  - deja la solicitud pendiente; responde `400` si ya hay una en revisión o si la cuenta ya es de distribuidor. Tras un rechazo se puede volver a enviar
+  - el admin ve estos datos en `distributor_application` de `/api/admin/users/`
 
 ## Admin (requiere rol admin)
 - `GET /api/admin/metrics/`

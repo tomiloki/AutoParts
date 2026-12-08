@@ -71,7 +71,7 @@ export default function Contact() {
             <details className="faq-item">
               <summary>¿Cómo obtengo precio mayorista?</summary>
               <p>
-                <Link to="/register?tipo=distribuidor" className="link">
+                <Link to="/distribuidores" className="link">
                   Solicita una cuenta de distribuidor
                 </Link>
                 {' '}con los datos de tu taller o tienda. Cuando la aprobamos, ves

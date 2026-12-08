@@ -64,7 +64,22 @@ function pickFeatured(products, promotedIds) {
 }
 
 // Marcas con productos en el catálogo de demostración; cada una busca por nombre.
-const BRANDS = ['Bosch', 'ACDelco', 'TRW', 'Valeo', 'Brembo', 'Denso', 'NGK', 'Mann', 'Monroe', 'Varta', 'Philips', 'Hella'];
+// Logos de Wikimedia Commons (frontend/public/marcas, créditos en docs/CREDITOS-IMAGENES.md).
+// Monroe no tiene logo libre, así que se muestra con su nombre.
+const BRANDS = [
+  { name: 'Bosch', logo: 'bosch' },
+  { name: 'ACDelco', logo: 'acdelco' },
+  { name: 'TRW', logo: 'trw' },
+  { name: 'Valeo', logo: 'valeo' },
+  { name: 'Brembo', logo: 'brembo' },
+  { name: 'Denso', logo: 'denso' },
+  { name: 'NGK', logo: 'ngk' },
+  { name: 'Mann', logo: 'mann' },
+  { name: 'Monroe' },
+  { name: 'Varta', logo: 'varta' },
+  { name: 'Philips', logo: 'philips' },
+  { name: 'Hella', logo: 'hella' },
+];
 
 export default function Home() {
   const navigate = useNavigate();
@@ -116,7 +131,7 @@ export default function Home() {
               Ver catálogo
             </button>
             {!isDistributor && (
-              <Link to="/register?tipo=distribuidor" className="home-banner-link">
+              <Link to="/distribuidores" className="home-banner-link">
                 Soy distribuidor <ArrowRight size={16} aria-hidden="true" />
               </Link>
             )}
@@ -193,9 +208,19 @@ export default function Home() {
           <h2 id="home-brands-title">Marcas destacadas</h2>
         </div>
         <ul className="brand-grid">
-          {BRANDS.map((brand) => (
-            <li key={brand}>
-              <Link to={`/catalog?q=${encodeURIComponent(brand)}`} className="brand-tile">{brand}</Link>
+          {BRANDS.map(({ name, logo }) => (
+            <li key={name}>
+              <Link
+                to={`/catalog?q=${encodeURIComponent(name)}`}
+                className={`brand-tile${logo ? ' has-logo' : ''}`}
+                aria-label={`Ver productos ${name}`}
+              >
+                {logo ? (
+                  <img src={`/marcas/${logo}.svg`} alt={name} loading="lazy" className={`brand-logo brand-logo-${logo}`} />
+                ) : (
+                  <span className="brand-tile-name">{name}</span>
+                )}
+              </Link>
             </li>
           ))}
         </ul>
@@ -210,14 +235,9 @@ export default function Home() {
               todo el catálogo.
             </p>
           </div>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => navigate('/register?tipo=distribuidor')}
-            data-testid="home-distributor-cta"
-          >
+          <Link to="/distribuidores" className="btn-primary" data-testid="home-distributor-cta">
             Solicitar cuenta de distribuidor
-          </button>
+          </Link>
         </section>
       )}
     </main>
