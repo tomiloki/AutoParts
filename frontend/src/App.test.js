@@ -4,11 +4,11 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 
 import App from './App';
 import Navbar from './components/Navbar';
-import CheckoutSuccess from './components/checkoutSuccess';
-import ProductCard from './components/productCard';
-import Cart from './pages/cart';
-import Home from './pages/home';
-import Catalog from './pages/catalog';
+import CheckoutSuccess from './components/CheckoutSuccess';
+import ProductCard from './components/ProductCard';
+import Cart from './pages/Cart';
+import Home from './pages/Home';
+import Catalog from './pages/Catalog';
 import AdminLayout from './pages/admin/AdminLayout';
 import AdminCategories from './pages/admin/AdminCategories';
 import AdminCustomers, { DistributorRequests } from './pages/admin/AdminCustomers';
@@ -19,8 +19,8 @@ import AdminProducts from './pages/admin/AdminProducts';
 import AdminSummary from './pages/admin/AdminSummary';
 import AdminHomePromos, { INITIAL_PROMO_FORM, PromoManager } from './pages/admin/AdminHomePromos';
 import * as adminService from './services/adminService';
-import Login from './pages/login';
-import Register from './pages/register';
+import Login from './pages/Login';
+import Register from './pages/Register';
 import ProductImage from './components/ProductImage';
 import * as authContext from './context/authContext';
 import { addToCart, getCartItems } from './services/cartService';
@@ -28,7 +28,7 @@ import { getCategories } from './services/categoryService';
 import { getProducts } from './services/productService';
 import { getHomePromos } from './services/promoService';
 import { getDistributorApplication, submitDistributorApplication } from './services/distributorService';
-import Distributors from './pages/distributors';
+import Distributors from './pages/Distributors';
 import { activeNavKey } from './components/Navbar';
 import { commitWebpay } from './services/paymentService';
 

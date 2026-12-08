@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 
 import { CarouselDots, useAutoplay, useCarousel } from '../components/Carousel';
-import ProductCard from '../components/productCard';
+import ProductCard from '../components/ProductCard';
 import { useAuth } from '../context/authContext';
 import { getCategories } from '../services/categoryService';
 import { getProducts } from '../services/productService';

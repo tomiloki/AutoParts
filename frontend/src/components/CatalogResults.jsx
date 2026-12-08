@@ -1,7 +1,7 @@
 import React from 'react';
 
 import LoadMore from './LoadMore';
-import ProductCard from './productCard';
+import ProductCard from './ProductCard';
 
 /** Grilla de productos con estados de carga, error y vacío. Recibe lo que entrega usePaginatedProducts. */
 export default function CatalogResults({
