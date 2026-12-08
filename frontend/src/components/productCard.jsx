@@ -23,6 +23,7 @@ export default function ProductCard({ product }) {
   };
 
   const formattedPrice = `$${Math.round(priceToDisplay).toLocaleString('es-CL')}`;
+  const onSale = Boolean(product.on_sale) && typeof product.regular_price === 'number';
 
   return (
     <article
@@ -38,6 +39,9 @@ export default function ProductCard({ product }) {
       >
         <ProductImage src={product.image} alt={product.name} category={product.category?.name} loading="lazy" width="480" height="360" />
         {outOfStock && <span className="product-card-flag">Agotado</span>}
+        {!outOfStock && onSale && (
+          <span className="product-card-flag sale">-{product.discount_percent}%</span>
+        )}
       </button>
 
       <div className="product-card-body">
@@ -56,7 +60,13 @@ export default function ProductCard({ product }) {
 
         <div className="product-card-footer">
           <div>
-            <p className="product-price">{formattedPrice}</p>
+            {onSale && (
+              <p className="product-price-before">
+                <span className="visually-hidden">Antes </span>
+                <s>${Math.round(product.regular_price).toLocaleString('es-CL')}</s>
+              </p>
+            )}
+            <p className={`product-price${onSale ? ' sale' : ''}`}>{formattedPrice}</p>
             <p className="product-price-label">{priceLabel}</p>
           </div>
           <p className={`product-stock ${outOfStock ? 'out' : 'in'}`}>

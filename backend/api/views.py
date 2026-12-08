@@ -2,7 +2,7 @@ import logging
 from decimal import Decimal
 
 from django.db import connection, transaction
-from django.db.models import Q, Sum
+from django.db.models import F, Q, Sum
 from django.utils import timezone
 from rest_framework import generics, status, viewsets
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -52,6 +52,9 @@ def build_products_queryset(request):
     category_id = request.query_params.get("category")
     if category_id:
         queryset = queryset.filter(category_id=category_id)
+
+    if request.query_params.get("on_sale", "").lower() in ("1", "true"):
+        queryset = queryset.filter(sale_price__isnull=False, sale_price__lt=F("price"))
 
     channel = request.query_params.get("channel", "b2c").lower()
     if channel == "b2b":

@@ -22,7 +22,10 @@ class CategorySerializer(serializers.ModelSerializer):
 class ProductSerializer(serializers.ModelSerializer):
     category = CategorySerializer(read_only=True)
     effective_price = serializers.SerializerMethodField()
+    regular_price = serializers.SerializerMethodField()
     is_b2b_price = serializers.SerializerMethodField()
+    on_sale = serializers.BooleanField(read_only=True)
+    discount_percent = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = Product
@@ -33,7 +36,11 @@ class ProductSerializer(serializers.ModelSerializer):
             "name",
             "category",
             "price",
+            "sale_price",
             "effective_price",
+            "regular_price",
+            "on_sale",
+            "discount_percent",
             "is_b2b_price",
             "created_at",
             "quantity",
@@ -49,10 +56,17 @@ class ProductSerializer(serializers.ModelSerializer):
             return True
         return has_b2b_pricing(getattr(request, "user", None))
 
-    def get_effective_price(self, obj):
+    def _channel_price(self, amount):
         if self._is_b2b_channel():
-            return float(compute_b2b_price(obj.price, settings.B2B_DISCOUNT_PERCENT))
-        return float(obj.price)
+            return float(compute_b2b_price(amount, settings.B2B_DISCOUNT_PERCENT))
+        return float(amount)
+
+    def get_effective_price(self, obj):
+        return self._channel_price(obj.current_price)
+
+    def get_regular_price(self, obj):
+        """Precio del mismo canal sin la oferta, para mostrarlo tachado."""
+        return self._channel_price(obj.price)
 
     def get_is_b2b_price(self, obj):
         return self._is_b2b_channel()
@@ -76,6 +90,7 @@ class ProductAdminSerializer(serializers.ModelSerializer):
             "category",
             "category_id",
             "price",
+            "sale_price",
             "quantity",
             "image",
             "description",
@@ -83,6 +98,16 @@ class ProductAdminSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = ["id", "created_at", "category", "author"]
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        price = attrs.get("price", getattr(self.instance, "price", None))
+        sale_price = attrs.get("sale_price", getattr(self.instance, "sale_price", None))
+        if sale_price is not None and price is not None and sale_price >= price:
+            raise serializers.ValidationError(
+                {"sale_price": "El precio de oferta debe ser menor que el precio normal."}
+            )
+        return attrs
 
 
 class UserRegisterSerializer(serializers.ModelSerializer):

@@ -13,39 +13,12 @@ import '../styles/home.css';
 
 const FEATURED_COUNT = 5;
 
-// Campañas de portada: cada una abre su categoría en el catálogo.
-const PROMOS = [
-  {
-    kicker: 'Mantención',
-    title: 'Todo para el cambio de aceite',
-    text: 'Filtros de aceite y aire Mann, Mahle, Bosch y Fram.',
-    category: 'Filtros de aceite',
-    image: '/categorias/filtros-de-aceite.jpg',
-  },
-  {
-    kicker: 'Frenos',
-    title: 'Pastillas y discos de freno',
-    text: 'Brembo, TRW, ATE y Bosch para frenar seguro.',
-    category: 'Pastillas de freno',
-    image: '/categorias/pastillas-de-freno.jpg',
-  },
-  {
-    kicker: 'Encendido',
-    title: 'Baterías y bujías',
-    text: 'Varta, Bosch, NGK y Denso para que tu auto parta siempre.',
-    category: 'Baterías',
-    image: '/categorias/baterias.jpg',
-  },
-];
-
-function promoLink(categories, name) {
-  const match = categories.find((category) => category.name === name);
-  return match ? `/catalog?category=${match.id}` : `/catalog?q=${encodeURIComponent(name)}`;
-}
+const OFFERS_COUNT = 5;
 
 // Prefiere productos con stock de categorías distintas para que la portada no repita lo mismo.
 function pickFeatured(products) {
-  const inStock = products.filter((product) => product.quantity > 0);
+  // Las ofertas tienen su propia sección; aquí no se repiten.
+  const inStock = products.filter((product) => product.quantity > 0 && !product.on_sale);
   const seen = new Set();
   const varied = inStock.filter((product) => {
     const key = product.category?.id;
@@ -66,6 +39,8 @@ export default function Home() {
   const isDistributor = isLoggedIn && (role === 'distributor' || role === 'admin');
   const [categories, setCategories] = useState([]);
   const [featured, setFeatured] = useState([]);
+  const [offers, setOffers] = useState([]);
+  const [loadingOffers, setLoadingOffers] = useState(true);
   const [loadingProducts, setLoadingProducts] = useState(true);
 
   useEffect(() => {
@@ -81,6 +56,14 @@ export default function Home() {
       })
       .catch(() => mounted && setFeatured([]))
       .finally(() => mounted && setLoadingProducts(false));
+    getProducts({ on_sale: 1, page: 1 })
+      .then((data) => {
+        if (!mounted) return;
+        const results = data.results ?? data;
+        setOffers(results.filter((product) => product.quantity > 0).slice(0, OFFERS_COUNT));
+      })
+      .catch(() => mounted && setOffers([]))
+      .finally(() => mounted && setLoadingOffers(false));
     return () => {
       mounted = false;
     };
@@ -111,25 +94,21 @@ export default function Home() {
         </div>
       </section>
 
-      <ul className="page-shell home-promos" aria-label="Campañas">
-        {PROMOS.map(({ kicker, title, text, category, image }) => (
-          <li key={title}>
-            <Link to={promoLink(categories, category)} className="home-promo">
-              <span className="home-promo-copy">
-                <span className="home-promo-kicker">{kicker}</span>
-                <span className="home-promo-title">{title}</span>
-                <span className="home-promo-text">{text}</span>
-                <span className="home-promo-cta">
-                  Ver productos <ArrowRight size={15} aria-hidden="true" />
-                </span>
-              </span>
-              <span className="home-promo-media" aria-hidden="true">
-                <img src={image} alt="" loading="lazy" width="320" height="240" />
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {(loadingOffers || offers.length > 0) && (
+        <section className="page-shell home-section home-offers" aria-labelledby="home-offers-title">
+          <div className="section-head">
+            <h2 id="home-offers-title">Ofertas de la semana</h2>
+            <Link to="/catalog?ofertas=1" className="section-link">Ver todas</Link>
+          </div>
+          <div className="product-grid featured-grid" data-testid="home-offers" aria-busy={loadingOffers}>
+            {loadingOffers
+              ? Array.from({ length: OFFERS_COUNT }).map((_, index) => (
+                <div key={index} className="catalog-skeleton-card skeleton" aria-hidden="true" />
+              ))
+              : offers.map((product) => <ProductCard key={product.id} product={product} />)}
+          </div>
+        </section>
+      )}
 
       <section className="page-shell home-section" aria-labelledby="home-categories-title">
         <div className="section-head">

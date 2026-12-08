@@ -86,6 +86,7 @@ export function ProductForm({ categories, editingProductId, form, onCancel, onCh
           ))}
         </select>
         <input type="number" min="0" placeholder="Precio con IVA" value={form.price} onChange={(event) => onChange((prev) => ({ ...prev, price: event.target.value }))} required />
+        <input type="number" min="0" placeholder="Precio oferta (opcional)" aria-label="Precio oferta (opcional)" value={form.sale_price} onChange={(event) => onChange((prev) => ({ ...prev, sale_price: event.target.value }))} />
         <input type="number" min="0" placeholder="Stock" value={form.quantity} onChange={(event) => onChange((prev) => ({ ...prev, quantity: event.target.value }))} required />
         <textarea placeholder="Descripción" value={form.description} onChange={(event) => onChange((prev) => ({ ...prev, description: event.target.value }))} />
         <div className="form-actions-row">
@@ -123,7 +124,12 @@ export function ProductTable({ onDeleteProduct, onEditProduct, products }) {
                 <td>{product.sku}</td>
                 <td>{product.name}</td>
                 <td>{product.category?.name || '-'}</td>
-                <td>${Math.round(product.price).toLocaleString('es-CL')}</td>
+                <td>
+                  ${Math.round(product.price).toLocaleString('es-CL')}
+                  {product.sale_price != null && (
+                    <span className="admin-sale-price"> → ${Math.round(product.sale_price).toLocaleString('es-CL')}</span>
+                  )}
+                </td>
                 <td>{product.quantity}</td>
                 <td>
                   <div className="table-actions">

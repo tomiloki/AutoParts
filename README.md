@@ -19,6 +19,7 @@ E-commerce full-stack de repuestos automotrices con canal minorista (B2C), canal
 ## Funcionalidades
 
 - Catálogo con búsqueda y filtro por categoría.
+- Ofertas: el administrador fija un precio de oferta por producto; la portada muestra las de la semana con el precio normal tachado, y el carrito y Webpay cobran el precio rebajado (los distribuidores aplican su descuento sobre ese precio).
 - Carrito y órdenes; el stock se descuenta solo cuando Webpay confirma el pago. Si el stock se agota mientras el cliente paga, el backend reembolsa el cobro automáticamente.
 - Control de acceso por rol: cliente (`customer`), distribuidor (`distributor`, con acceso al canal B2B y precios mayoristas) y administrador (`admin`).
 - Precios con IVA incluido para clientes finales y precios netos más IVA para distribuidores.
@@ -74,7 +75,7 @@ docker compose exec backend python manage.py bootstrap_portfolio --reset-stock
 | Área | Endpoints |
 | --- | --- |
 | Autenticación | `POST /api/token/`, `POST /api/token/refresh/`, `POST /api/register/` |
-| Catálogo | `GET /api/products/` (filtros `q`, `category`, `channel=b2b`) |
+| Catálogo | `GET /api/products/` (filtros `q`, `category`, `on_sale`, `channel=b2b`) |
 | Carrito | `GET/POST /api/cart/`, `PATCH/DELETE /api/cart/{id}/` |
 | Órdenes | `POST /api/orders/`, `GET /api/orders/{id}/`, `GET /api/orders/user/` |
 | Webpay | `POST /api/webpay/init/`, `POST /api/webpay/return/`, `POST /api/webpay/commit/` |

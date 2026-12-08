@@ -33,6 +33,15 @@ class Product(models.Model):
         validators=[MinValueValidator(0)],
         verbose_name=_("Precio CLP"),
     )
+    sale_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
+        verbose_name=_("Precio oferta CLP"),
+        help_text=_("Opcional. Si se indica, debe ser menor que el precio y es el que se cobra."),
+    )
     quantity = models.IntegerField(
         default=0,
         validators=[MinValueValidator(0)],
@@ -61,10 +70,30 @@ class Product(models.Model):
                 check=models.Q(quantity__gte=0),
                 name="product_quantity_non_negative",
             ),
+            models.CheckConstraint(
+                check=models.Q(sale_price__isnull=True)
+                | (models.Q(sale_price__gte=0) & models.Q(sale_price__lt=models.F("price"))),
+                name="product_sale_price_below_price",
+            ),
         ]
 
     def __str__(self):
         return f"{self.name} - {self.brand}"
+
+    @property
+    def on_sale(self):
+        return self.sale_price is not None and self.sale_price < self.price
+
+    @property
+    def current_price(self):
+        """Precio de lista con IVA que se cobra hoy: el de oferta si hay, si no el normal."""
+        return self.sale_price if self.on_sale else self.price
+
+    @property
+    def discount_percent(self):
+        if not self.on_sale or not self.price:
+            return 0
+        return int((self.price - self.sale_price) * 100 / self.price)
 
 
 class User(AbstractUser):

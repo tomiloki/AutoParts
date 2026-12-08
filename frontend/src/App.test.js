@@ -1,6 +1,6 @@
 import React from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import App from './App';
 import Navbar from './components/Navbar';
@@ -288,6 +288,9 @@ test('register preselects the distributor account type from the home link', () =
 
 test('home links each category to the filtered catalog and shows featured products', async () => {
   getCategories.mockResolvedValue([{ id: 3, name: 'Bujías' }]);
+  getProducts.mockImplementation((params = {}) => Promise.resolve({
+    results: params.on_sale ? [] : [sampleProduct],
+  }));
 
   renderWithRouter(<Home />);
 
@@ -295,6 +298,35 @@ test('home links each category to the filtered catalog and shows featured produc
   expect(categoryLink).toHaveAttribute('href', '/catalog?category=3');
   expect(await screen.findByText('Filtro premium')).toBeInTheDocument();
   expect(screen.getByTestId('home-distributor-cta')).toBeInTheDocument();
+});
+
+test('home shows weekly offers with the regular price struck through', async () => {
+  const offer = {
+    ...sampleProduct,
+    id: 11,
+    sku: 'SKU-11',
+    name: 'Batería en oferta',
+    price: 75000,
+    sale_price: 63990,
+    effective_price: 63990,
+    regular_price: 75000,
+    on_sale: true,
+    discount_percent: 14,
+  };
+  getProducts.mockImplementation((params = {}) => Promise.resolve({
+    results: params.on_sale ? [offer] : [sampleProduct, offer],
+  }));
+
+  renderWithRouter(<Home />);
+
+  const offers = await screen.findByTestId('home-offers');
+  expect(await within(offers).findByText('Batería en oferta')).toBeInTheDocument();
+  expect(within(offers).getByText('-14%')).toBeInTheDocument();
+  expect(within(offers).getByText('$75.000')).toBeInTheDocument();
+  expect(within(offers).getByText('$63.990')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Ver todas' })).toHaveAttribute('href', '/catalog?ofertas=1');
+  // Las ofertas no se repiten en destacados.
+  expect(screen.getAllByText('Batería en oferta')).toHaveLength(1);
 });
 
 test('product card sends logged-out visitors to the login page instead of calling the API', () => {

@@ -35,6 +35,7 @@ class Command(BaseCommand):
             self._load_products_fixture()
 
         self._ensure_demo_product()
+        self._ensure_demo_offers()
         self._clear_missing_images()
         self._rebalance_catalog_stock(force_all=options["reset_stock"])
         self._ensure_demo_users(force_passwords=options["force_passwords"])
@@ -152,6 +153,25 @@ class Command(BaseCommand):
         self.stdout.write(f"Producto demo {action}: {product.sku}")
         # Versiones anteriores lo guardaban en una categoria propia; se elimina si quedo vacia.
         Category.objects.filter(name="Demo Portfolio", products__isnull=True).delete()
+
+    # Ofertas de la portada. Solo se cargan si no hay ninguna, para no pisar las que edite el admin.
+    DEMO_OFFERS = {
+        "PORT-DEMO-001": Decimal("84990"),
+        "AP-00047": Decimal("63990"),
+        "AP-00055": Decimal("11990"),
+        "AP-00031": Decimal("52990"),
+        "AP-00079": Decimal("49990"),
+        "AP-00006": Decimal("9990"),
+    }
+
+    def _ensure_demo_offers(self):
+        if Product.objects.filter(sale_price__isnull=False).exists():
+            self.stdout.write("Ofertas demo omitidas: ya hay productos en oferta.")
+            return
+        applied = 0
+        for sku, sale_price in self.DEMO_OFFERS.items():
+            applied += Product.objects.filter(sku=sku, price__gt=sale_price).update(sale_price=sale_price)
+        self.stdout.write(f"Ofertas demo aplicadas: {applied}")
 
     def _rebalance_catalog_stock(self, force_all: bool = False):
         products_to_restock = Product.objects.all() if force_all else Product.objects.filter(quantity__lte=0)

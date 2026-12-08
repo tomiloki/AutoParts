@@ -222,6 +222,55 @@ class EcommerceApiTests(APITestCase):
             self.assertEqual(items[0]["subtotal"], expected)
             self.assertEqual(items[0]["product"]["effective_price"], expected / 2)
 
+    @override_settings(B2B_DISCOUNT_PERCENT=12)
+    def test_sale_price_is_exposed_and_charged(self):
+        self.product.sale_price = Decimal("8000")
+        self.product.save()
+
+        detail = self.client.get(f"/api/products/{self.product.id}/")
+        self.assertEqual(detail.data["effective_price"], 8000.0)
+        self.assertEqual(detail.data["regular_price"], 10000.0)
+        self.assertTrue(detail.data["on_sale"])
+        self.assertEqual(detail.data["discount_percent"], 20)
+
+        response = self._order_for("customer1")
+        self.assertEqual(response.data["items"][0]["price"], 8000.0)
+
+        # El distribuidor parte del precio de oferta: 8.000 / 1,19 * 0,88 = 5.916 neto.
+        self.client.credentials()
+        response = self._order_for("dist1")
+        self.assertEqual(response.data["items"][0]["price"], 5916.0)
+
+    def test_products_can_be_filtered_by_offer(self):
+        Product.objects.create(
+            sku="SKU-OFF",
+            brand="ACME",
+            internal_code="IC-OFF",
+            name="Pastillas en oferta",
+            category=self.category,
+            price=Decimal("20000"),
+            sale_price=Decimal("15000"),
+            quantity=5,
+        )
+        response = self.client.get("/api/products/", {"on_sale": "1"})
+        results = response.data["results"] if isinstance(response.data, dict) else response.data
+        self.assertEqual([item["sku"] for item in results], ["SKU-OFF"])
+        self.assertEqual(results[0]["discount_percent"], 25)
+
+    def test_admin_sale_price_must_be_below_price(self):
+        self.authenticate("admin1")
+        url = f"/api/admin/products/{self.product.id}/"
+        rejected = self.client.patch(url, {"sale_price": "10000"}, format="json")
+        self.assertEqual(rejected.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("sale_price", rejected.data)
+
+        accepted = self.client.patch(url, {"sale_price": "9000"}, format="json")
+        self.assertEqual(accepted.status_code, status.HTTP_200_OK)
+        cleared = self.client.patch(url, {"sale_price": None}, format="json")
+        self.assertEqual(cleared.status_code, status.HTTP_200_OK)
+        self.product.refresh_from_db()
+        self.assertIsNone(self.product.sale_price)
+
     def test_register_as_distributor_creates_pending_request(self):
         response = self.client.post(
             "/api/register/",

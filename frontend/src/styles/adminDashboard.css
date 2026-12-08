@@ -193,3 +193,8 @@
     grid-template-columns: 1fr;
   }
 }
+
+.admin-sale-price {
+  color: var(--accent);
+  font-weight: 600;
+}

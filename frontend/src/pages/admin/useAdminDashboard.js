@@ -28,6 +28,7 @@ export const INITIAL_PRODUCT_FORM = {
   name: '',
   category_id: '',
   price: '',
+  sale_price: '',
   quantity: '',
   description: '',
 };
@@ -146,6 +147,7 @@ export function useAdminDashboard() {
       ...productForm,
       category_id: Number(productForm.category_id),
       price: Number(productForm.price),
+      sale_price: productForm.sale_price === '' ? null : Number(productForm.sale_price),
       quantity: Number(productForm.quantity),
     };
 
@@ -159,8 +161,8 @@ export function useAdminDashboard() {
       }
       resetProductForm();
       await loadData();
-    } catch {
-      setError('No fue posible guardar el producto.');
+    } catch (err) {
+      setError(err.response?.data?.sale_price?.[0] || 'No fue posible guardar el producto.');
     }
   };
 
@@ -173,6 +175,7 @@ export function useAdminDashboard() {
       name: product.name,
       category_id: String(categoryIdFor(product)),
       price: String(product.price),
+      sale_price: product.sale_price == null ? '' : String(product.sale_price),
       quantity: String(product.quantity),
       description: product.description || '',
     });

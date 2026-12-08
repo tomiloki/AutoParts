@@ -9,10 +9,11 @@ import { usePaginatedProducts } from '../hooks/usePaginatedProducts';
 import { getCategories } from '../services/categoryService';
 import '../styles/catalog.css';
 
-function buildSearchParams({ q, category }) {
+function buildSearchParams({ q, category, offers }) {
   const params = new URLSearchParams();
   if (q) params.set('q', q);
   if (category) params.set('category', category);
+  if (offers) params.set('ofertas', '1');
   return params.toString();
 }
 
@@ -25,8 +26,12 @@ export default function Catalog() {
 
   const query = searchParams.get('q') || '';
   const categoryId = searchParams.get('category') || '';
+  const offers = searchParams.get('ofertas') === '1';
 
-  const filters = useMemo(() => ({ q: query, category: categoryId }), [query, categoryId]);
+  const filters = useMemo(
+    () => ({ q: query, category: categoryId, ...(offers ? { on_sale: 1 } : {}) }),
+    [query, categoryId, offers],
+  );
   const paginated = usePaginatedProducts(filters);
 
   useEffect(() => {
@@ -39,7 +44,7 @@ export default function Catalog() {
   };
 
   const activeCategory = categories.find((category) => category.id.toString() === categoryId);
-  const title = activeCategory?.name || 'Todos los productos';
+  const title = activeCategory?.name || (offers ? 'Ofertas' : 'Todos los productos');
 
   return (
     <main className="page-shell catalog-page fade-in-up">
@@ -65,7 +70,7 @@ export default function Catalog() {
         <CategorySidebar
           categories={categories}
           selected={categoryId}
-          onSelect={(category) => goTo({ q: query, category })}
+          onSelect={(category) => goTo({ q: query, category, offers })}
         />
 
         <section className="catalog-main" aria-labelledby="catalog-title">
@@ -75,8 +80,16 @@ export default function Catalog() {
               {query && (
                 <p className="catalog-query">
                   Resultados para <strong>“{query}”</strong>
-                  <button type="button" className="chip-clear" onClick={() => goTo({ q: '', category: categoryId })}>
+                  <button type="button" className="chip-clear" onClick={() => goTo({ q: '', category: categoryId, offers })}>
                     <X size={14} aria-hidden="true" /> Quitar búsqueda
+                  </button>
+                </p>
+              )}
+              {offers && (activeCategory || query) && (
+                <p className="catalog-query">
+                  Solo productos en oferta
+                  <button type="button" className="chip-clear" onClick={() => goTo({ q: query, category: categoryId })}>
+                    <X size={14} aria-hidden="true" /> Ver todos
                   </button>
                 </p>
               )}

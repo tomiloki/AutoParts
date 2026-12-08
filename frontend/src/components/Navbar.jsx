@@ -247,6 +247,7 @@ export default function Navbar() {
 
           <div className="nav-links">
             <Link to="/catalog" className="nav-link">Catálogo</Link>
+            <Link to="/catalog?ofertas=1" className="nav-link nav-link-offers" data-testid="nav-offers-link">Ofertas</Link>
             {!isB2B && (
               <Link to="/register?tipo=distribuidor" className="nav-link">Distribuidores</Link>
             )}

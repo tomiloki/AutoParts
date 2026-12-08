@@ -299,3 +299,8 @@
     min-width: 240px;
   }
 }
+
+.nav-link-offers {
+  color: var(--accent);
+  font-weight: 600;
+}

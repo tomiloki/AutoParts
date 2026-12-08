@@ -22,7 +22,9 @@
 
 ## Catalogo
 - `GET /api/products/`
-  - query opcional: `q`, `search`, `category`, `channel`
+  - query opcional: `q`, `search`, `category`, `on_sale`, `channel`
+  - `on_sale=1` devuelve solo productos en oferta
+  - cada producto trae `effective_price` (lo que se cobra en su canal), `regular_price` (sin oferta), `on_sale` y `discount_percent`
   - `channel=b2b` requiere rol `distributor` o `admin`
   - contrato publico: no expone campos internos como `internal_code` o `author`
 
