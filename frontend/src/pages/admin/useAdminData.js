@@ -30,6 +30,16 @@ export function categoryIdFor(product) {
   return product.category?.id ?? product.category ?? '';
 }
 
+// La tienda muestra un producto si está publicado y tiene categoría (igual que el backend).
+export function isVisible(product) {
+  return product.is_active !== false && Boolean(product.category);
+}
+
+export function discountPercent(product) {
+  if (product.sale_price == null || !Number(product.price)) return 0;
+  return Math.round((1 - Number(product.sale_price) / Number(product.price)) * 100);
+}
+
 export function formatCLP(value) {
   return `$${Math.round(Number(value) || 0).toLocaleString('es-CL')}`;
 }

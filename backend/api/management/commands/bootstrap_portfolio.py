@@ -31,24 +31,28 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         self.stdout.write(self.style.NOTICE("Iniciando bootstrap de portafolio..."))
 
+        fixture_loaded = False
         if not options["skip_fixtures"]:
-            self._load_products_fixture()
+            fixture_loaded = self._load_products_fixture()
 
         self._ensure_demo_product()
         self._ensure_demo_offers()
         self._ensure_home_promos()
         self._clear_missing_images()
         self._rebalance_catalog_stock(force_all=options["reset_stock"])
+        if fixture_loaded:
+            self._apply_stock_showcase()
         self._ensure_demo_users(force_passwords=options["force_passwords"])
         self.stdout.write(self.style.SUCCESS("Bootstrap completado correctamente."))
 
     def _load_products_fixture(self):
         if Product.objects.exists():
             self.stdout.write("Fixture omitido: ya existen productos en la base de datos.")
-            return
+            return False
 
         call_command("loaddata", "api/fixtures/products.json")
         self.stdout.write(self.style.SUCCESS("Fixture de productos/categorias cargado."))
+        return True
 
     def _ensure_demo_users(self, force_passwords: bool):
         User = get_user_model()
@@ -211,8 +215,26 @@ class Command(BaseCommand):
             HomePromo.objects.create(position=position, **data)
         self.stdout.write(f"Promociones de portada creadas: {len(promos)}")
 
+    # Productos que la demo deja agotados o con poco stock para que se vean esos casos en la
+    # tienda y en Administración. El reabastecimiento de abajo no los toca.
+    STOCK_SHOWCASE = {
+        "AP-00014": 0,
+        "AP-00062": 0,
+        "AP-00036": 2,
+        "AP-00073": 3,
+        "AP-00043": 5,
+    }
+
+    def _apply_stock_showcase(self):
+        """Se aplica solo al cargar el catálogo por primera vez; después manda lo que edite el admin."""
+        applied = 0
+        for sku, quantity in self.STOCK_SHOWCASE.items():
+            applied += Product.objects.filter(sku=sku).update(quantity=quantity)
+        self.stdout.write(f"Stock de muestra aplicado: {applied} productos agotados o con poco stock.")
+
     def _rebalance_catalog_stock(self, force_all: bool = False):
-        products_to_restock = Product.objects.all() if force_all else Product.objects.filter(quantity__lte=0)
+        restockable = Product.objects.exclude(sku__in=self.STOCK_SHOWCASE)
+        products_to_restock = restockable if force_all else restockable.filter(quantity__lte=0)
         updated_count = 0
         for product in products_to_restock:
             # Distribucion deterministica para stock demo variado.

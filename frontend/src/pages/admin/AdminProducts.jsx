@@ -5,7 +5,7 @@ import { Plus, Search } from 'lucide-react';
 import { deleteAdminProduct } from '../../services/adminService';
 import { AdminPageHeader } from './AdminLayout';
 import AdminPagination, { paginate } from './AdminPagination';
-import { LOW_STOCK, categoryIdFor, formatCLP } from './useAdminData';
+import { LOW_STOCK, categoryIdFor, discountPercent, formatCLP, isVisible } from './useAdminData';
 
 const normalize = (text) =>
   String(text || '')
@@ -20,6 +20,7 @@ export default function AdminProducts() {
   const category = params.get('categoria') || '';
   const stock = params.get('stock') || '';
   const onSale = params.get('oferta') === '1';
+  const status = params.get('estado') || '';
   const page = Number(params.get('pagina')) || 1;
 
   const setFilter = (key, value) => {
@@ -38,12 +39,15 @@ export default function AdminProducts() {
       if (stock === 'bajo' && product.quantity > LOW_STOCK) return false;
       if (stock === 'agotado' && product.quantity > 0) return false;
       if (onSale && product.sale_price == null) return false;
+      if (status === 'publicados' && !isVisible(product)) return false;
+      if (status === 'ocultos' && isVisible(product)) return false;
+      if (status === 'sin-categoria' && product.category) return false;
       const haystack = normalize(`${product.name} ${product.sku} ${product.brand} ${product.internal_code}`);
       return words.every((word) => haystack.includes(word));
     });
-  }, [products, query, category, stock, onSale]);
+  }, [products, query, category, stock, onSale, status]);
 
-  const hasFilters = Boolean(query || category || stock || onSale);
+  const hasFilters = Boolean(query || category || stock || onSale || status);
   const pageData = paginate(filtered, page);
   const goToPage = (next) => {
     setFilter('pagina', next > 1 ? String(next) : '');
@@ -99,6 +103,15 @@ export default function AdminProducts() {
               <option value="agotado">Agotados</option>
             </select>
           </label>
+          <label className="admin-filter">
+            <span className="visually-hidden">Estado</span>
+            <select value={status} onChange={(event) => setFilter('estado', event.target.value)}>
+              <option value="">Publicados y ocultos</option>
+              <option value="publicados">Publicados</option>
+              <option value="ocultos">Ocultos</option>
+              <option value="sin-categoria">Sin categoría</option>
+            </select>
+          </label>
           <label className="admin-check">
             <input type="checkbox" checked={onSale} onChange={(event) => setFilter('oferta', event.target.checked ? '1' : '')} />
             Solo en oferta
@@ -116,6 +129,7 @@ export default function AdminProducts() {
               <tr>
                 <th>Producto</th>
                 <th>Categoría</th>
+                <th>Estado</th>
                 <th className="num">Precio</th>
                 <th className="num">Stock</th>
                 <th><span className="visually-hidden">Acciones</span></th>
@@ -123,20 +137,34 @@ export default function AdminProducts() {
             </thead>
             <tbody>
               {filtered.length === 0 && (
-                <tr><td colSpan={5}>Ningún producto coincide con los filtros.</td></tr>
+                <tr><td colSpan={6}>Ningún producto coincide con los filtros.</td></tr>
               )}
               {pageData.items.map((product) => (
-                <tr key={product.id} data-testid={`admin-product-${product.id}`}>
+                <tr
+                  key={product.id}
+                  data-testid={`admin-product-${product.id}`}
+                  className={isVisible(product) ? undefined : 'admin-row-hidden'}
+                >
                   <td>
                     <span className="admin-cell-title">{product.name}</span>
                     <span className="admin-cell-meta">{product.sku} · {product.brand}</span>
                   </td>
-                  <td>{product.category?.name || '-'}</td>
+                  <td>{product.category?.name || <span className="admin-muted">Sin categoría</span>}</td>
+                  <td>
+                    {isVisible(product) ? (
+                      'Publicado'
+                    ) : (
+                      <span className={`admin-status ${product.category ? 'is-hidden' : 'is-orphan'}`}>
+                        {product.category ? 'Oculto' : 'Oculto · sin categoría'}
+                      </span>
+                    )}
+                  </td>
                   <td className="num">
                     {product.sale_price != null ? (
                       <>
                         <span className="admin-price-old">{formatCLP(product.price)}</span>
                         <span className="admin-sale-price">{formatCLP(product.sale_price)}</span>
+                        <span className="admin-cell-meta">-{discountPercent(product)}%</span>
                       </>
                     ) : (
                       formatCLP(product.price)

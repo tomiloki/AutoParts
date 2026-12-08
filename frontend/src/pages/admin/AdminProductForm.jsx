@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 
 import { createAdminProduct, updateAdminProduct } from '../../services/adminService';
@@ -15,7 +15,10 @@ export const EMPTY_PRODUCT = {
   sale_price: '',
   quantity: '',
   description: '',
+  is_active: true,
 };
+
+const NEW_BRAND = '__nueva__';
 
 function formFromProduct(product) {
   return {
@@ -28,7 +31,48 @@ function formFromProduct(product) {
     sale_price: product.sale_price == null ? '' : String(Math.round(product.sale_price)),
     quantity: String(product.quantity),
     description: product.description || '',
+    is_active: product.is_active !== false,
   };
+}
+
+// Marca elegida de las que ya existen o escrita a mano; "bosch" se guarda como la existente "Bosch".
+function BrandField({ brands, value, onChange, error }) {
+  const known = brands.some((brand) => brand === value);
+  const [typing, setTyping] = useState(Boolean(value) && !known);
+
+  return (
+    <Field label="Marca" error={error} hint={typing ? 'Escribe la marca tal como quieres que aparezca en la tienda.' : undefined}>
+      <select
+        value={typing ? NEW_BRAND : value}
+        onChange={(event) => {
+          if (event.target.value === NEW_BRAND) {
+            setTyping(true);
+            onChange('');
+          } else {
+            setTyping(false);
+            onChange(event.target.value);
+          }
+        }}
+        required={!typing}
+      >
+        <option value="">Elige una marca</option>
+        {brands.map((brand) => (
+          <option key={brand} value={brand}>{brand}</option>
+        ))}
+        <option value={NEW_BRAND}>Otra marca…</option>
+      </select>
+      {typing && (
+        <input
+          aria-label="Nombre de la marca nueva"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          maxLength={50}
+          placeholder="Ej.: Sachs"
+          required
+        />
+      )}
+    </Field>
+  );
 }
 
 // Errores de la API por campo: { sku: ['Ya existe…'] } → { sku: 'Ya existe…' }.
@@ -60,18 +104,26 @@ export default function AdminProductForm() {
   const [form, setForm] = useState(() => (product ? formFromProduct(product) : EMPTY_PRODUCT));
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const brands = useMemo(
+    () => [...new Set(products.map((item) => item.brand).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')),
+    [products]
+  );
 
   if (id && !product) return <Navigate to="/admin/productos" replace />;
 
   const set = (field) => (event) => setForm((prev) => ({ ...prev, [field]: event.target.value }));
+  const hasCategory = form.category_id !== '';
 
   const submit = async (event) => {
     event.preventDefault();
     setErrors({});
     setSaving(true);
+    const typedBrand = form.brand.trim();
     const payload = {
       ...form,
-      category_id: Number(form.category_id),
+      brand: brands.find((brand) => brand.toLowerCase() === typedBrand.toLowerCase()) || typedBrand,
+      category_id: hasCategory ? Number(form.category_id) : null,
+      is_active: hasCategory && form.is_active,
       price: Number(form.price),
       sale_price: form.sale_price === '' ? null : Number(form.sale_price),
       quantity: Number(form.quantity),
@@ -107,12 +159,19 @@ export default function AdminProductForm() {
         <Field label="Código interno" error={errors.internal_code}>
           <input value={form.internal_code} onChange={set('internal_code')} maxLength={50} required />
         </Field>
-        <Field label="Marca" error={errors.brand}>
-          <input value={form.brand} onChange={set('brand')} maxLength={50} required />
-        </Field>
-        <Field label="Categoría" error={errors.category_id}>
-          <select value={form.category_id} onChange={set('category_id')} required>
-            <option value="">Elige una categoría</option>
+        <BrandField
+          brands={brands}
+          value={form.brand}
+          onChange={(brand) => setForm((prev) => ({ ...prev, brand }))}
+          error={errors.brand}
+        />
+        <Field
+          label="Categoría"
+          error={errors.category_id}
+          hint={hasCategory ? undefined : 'Sin categoría el producto queda oculto en la tienda.'}
+        >
+          <select value={form.category_id} onChange={set('category_id')}>
+            <option value="">Sin categoría</option>
             {categories.map((category) => (
               <option key={category.id} value={category.id}>{category.name}</option>
             ))}
@@ -130,6 +189,24 @@ export default function AdminProductForm() {
         <Field label="Descripción" error={errors.description} wide>
           <textarea value={form.description} onChange={set('description')} rows={4} />
         </Field>
+        <div className="admin-field-wide admin-publish">
+          <label className="admin-check">
+            <input
+              type="checkbox"
+              checked={hasCategory && form.is_active}
+              disabled={!hasCategory}
+              onChange={(event) => setForm((prev) => ({ ...prev, is_active: event.target.checked }))}
+              data-testid="admin-product-active"
+            />
+            Publicado en la tienda
+          </label>
+          <span className="admin-field-hint">
+            {hasCategory
+              ? 'Si lo desmarcas, el producto deja de aparecer en la tienda y no se puede comprar.'
+              : 'Asígnale una categoría para poder publicarlo.'}
+          </span>
+          {errors.is_active && <span className="admin-field-error">{errors.is_active}</span>}
+        </div>
 
         {errors.form && <p className="admin-form-error" role="alert">{errors.form}</p>}
         <div className="form-actions-row">

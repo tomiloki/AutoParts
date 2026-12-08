@@ -12,7 +12,7 @@ import Catalog from './pages/catalog';
 import AdminLayout from './pages/admin/AdminLayout';
 import AdminCategories from './pages/admin/AdminCategories';
 import AdminCustomers, { DistributorRequests } from './pages/admin/AdminCustomers';
-import AdminOffers from './pages/admin/AdminOffers';
+import AdminProductForm from './pages/admin/AdminProductForm';
 import AdminProducts from './pages/admin/AdminProducts';
 import AdminSummary from './pages/admin/AdminSummary';
 import AdminHomePromos, { INITIAL_PROMO_FORM, PromoManager } from './pages/admin/AdminHomePromos';
@@ -585,6 +585,7 @@ const adminProducts = [
   { ...sampleProduct, id: 1, name: 'Filtro de aceite Bosch', sku: 'AP-1', brand: 'Bosch', internal_code: 'F1', price: '8000.00', sale_price: null, quantity: 3 },
   { ...sampleProduct, id: 2, name: 'Pastillas de freno', sku: 'AP-2', brand: 'TRW', internal_code: 'P2', category: { id: 2, name: 'Frenos' }, price: '20000.00', sale_price: '15000.00', quantity: 30 },
   { ...sampleProduct, id: 3, name: 'Bujía NGK', sku: 'AP-3', brand: 'NGK', internal_code: 'B3', price: '2500.00', sale_price: null, quantity: 0 },
+  { ...sampleProduct, id: 4, name: 'Embrague Sachs', sku: 'AP-4', brand: 'Sachs', internal_code: 'E4', category: null, is_active: false, price: '90000.00', sale_price: null, quantity: 9 },
 ];
 
 function mockAdminData({ users = [] } = {}) {
@@ -607,7 +608,8 @@ function renderAdmin(route) {
           <Route index element={<AdminSummary />} />
           <Route path="productos" element={<AdminProducts />} />
           <Route path="categorias" element={<AdminCategories />} />
-          <Route path="ofertas" element={<AdminOffers />} />
+          <Route path="productos/nuevo" element={<AdminProductForm />} />
+          <Route path="productos/:id" element={<AdminProductForm />} />
           <Route path="portada" element={<AdminHomePromos />} />
           <Route path="clientes" element={<AdminCustomers />} />
         </Route>
@@ -639,7 +641,7 @@ test('admin products filters by search, stock and offers', async () => {
   expect(await screen.findByTestId('admin-product-1')).toBeInTheDocument();
   expect(screen.getByTestId('admin-product-3')).toBeInTheDocument();
   expect(screen.queryByTestId('admin-product-2')).not.toBeInTheDocument();
-  expect(screen.getByText('2 de 3 productos')).toBeInTheDocument();
+  expect(screen.getByText('2 de 4 productos')).toBeInTheDocument();
 
   fireEvent.change(screen.getByRole('combobox', { name: /^Stock/ }), { target: { value: '' } });
   fireEvent.change(screen.getByRole('searchbox', { name: /^Buscar productos/ }), { target: { value: 'bujia' } });
@@ -652,38 +654,61 @@ test('admin products filters by search, stock and offers', async () => {
   expect(screen.queryByTestId('admin-product-1')).not.toBeInTheDocument();
 });
 
-test('admin offers creates an offer and shows the API validation error', async () => {
+test('admin product form picks a brand from the list and only publishes products with a category', async () => {
   mockAdminData();
-  adminService.updateAdminProduct.mockRejectedValueOnce({
-    response: { data: { sale_price: ['El precio de oferta debe ser menor que el precio normal.'] } },
-  });
+  adminService.updateAdminProduct.mockResolvedValue({});
 
-  renderAdmin('/admin/ofertas');
+  renderAdmin('/admin/productos/4');
 
-  expect(await screen.findByTestId('admin-offer-2')).toHaveTextContent('-25%');
+  const form = await screen.findByTestId('admin-product-form');
+  const brand = within(form).getByRole('combobox', { name: /^Marca/ });
+  expect(within(brand).getAllByRole('option').map((option) => option.textContent)).toEqual([
+    'Elige una marca', 'Bosch', 'NGK', 'Sachs', 'TRW', 'Otra marca…',
+  ]);
+  expect(brand).toHaveValue('Sachs');
 
-  const form = screen.getByTestId('admin-offer-form');
-  fireEvent.change(within(form).getByRole('combobox', { name: /^Producto/ }), { target: { value: '1' } });
-  fireEvent.change(within(form).getByRole('spinbutton', { name: /Precio de oferta/ }), { target: { value: '9000' } });
-  fireEvent.click(within(form).getByRole('button', { name: 'Crear oferta' }));
+  const published = screen.getByTestId('admin-product-active');
+  expect(published).toBeDisabled();
+  expect(published).not.toBeChecked();
+  expect(within(form).getByText('Asígnale una categoría para poder publicarlo.')).toBeInTheDocument();
 
-  expect(await within(form).findByRole('alert')).toHaveTextContent('El precio de oferta debe ser menor que el precio normal.');
-  expect(adminService.updateAdminProduct).toHaveBeenCalledWith(1, { sale_price: 9000 });
+  fireEvent.change(brand, { target: { value: '__nueva__' } });
+  fireEvent.change(within(form).getByRole('textbox', { name: 'Nombre de la marca nueva' }), { target: { value: 'bosch' } });
+  fireEvent.change(within(form).getByRole('combobox', { name: /^Categoría/ }), { target: { value: '2' } });
+  expect(published).toBeEnabled();
+  fireEvent.click(published);
+  fireEvent.click(within(form).getByRole('button', { name: 'Guardar cambios' }));
 
-  adminService.updateAdminProduct.mockResolvedValueOnce({});
-  fireEvent.click(within(screen.getByTestId('admin-offer-2')).getByRole('button', { name: 'Quitar oferta' }));
-  await waitFor(() => expect(adminService.updateAdminProduct).toHaveBeenLastCalledWith(2, { sale_price: null }));
+  await waitFor(() => expect(adminService.updateAdminProduct).toHaveBeenCalledWith(4, expect.objectContaining({
+    brand: 'Bosch', category_id: 2, is_active: true,
+  })));
 });
 
-test('admin categories renames a category and blocks deleting one with products', async () => {
+test('admin products shows hidden products and filters by status', async () => {
+  mockAdminData();
+
+  renderAdmin('/admin/productos?estado=sin-categoria');
+
+  const row = await screen.findByTestId('admin-product-4');
+  expect(row).toHaveTextContent('Sin categoría');
+  expect(row).toHaveTextContent('Oculto · sin categoría');
+  expect(screen.queryByTestId('admin-product-1')).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /Ofertas/ })).not.toBeInTheDocument();
+});
+
+test('admin categories renames a category and warns that deleting it hides its products', async () => {
   mockAdminData();
   adminService.updateAdminCategory.mockResolvedValue({});
+  adminService.deleteAdminCategory.mockResolvedValue({ hidden_products: 2 });
+  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
 
   renderAdmin('/admin/categorias');
 
   const filtros = await screen.findByTestId('admin-category-1');
-  expect(within(filtros).getByRole('button', { name: 'Eliminar' })).toBeDisabled();
-  expect(within(screen.getByTestId('admin-category-4')).getByRole('button', { name: 'Eliminar' })).toBeEnabled();
+  fireEvent.click(within(filtros).getByRole('button', { name: 'Eliminar' }));
+  expect(confirm.mock.calls[0][0]).toContain('Sus 2 productos quedarán ocultos en la tienda hasta que les asignes otra categoría');
+  await waitFor(() => expect(adminService.deleteAdminCategory).toHaveBeenCalledWith(1));
+  confirm.mockRestore();
 
   fireEvent.click(within(filtros).getByRole('button', { name: 'Renombrar' }));
   fireEvent.change(within(filtros).getByRole('textbox', { name: 'Nuevo nombre para Filtros' }), { target: { value: 'Filtros y aceites' } });

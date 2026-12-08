@@ -102,7 +102,8 @@ class ProductAdminSerializer(serializers.ModelSerializer):
     category = CategorySerializer(read_only=True)
     category_id = serializers.PrimaryKeyRelatedField(
         queryset=Category.objects.all(),
-        source="category"
+        source="category",
+        allow_null=True,
     )
 
     class Meta:
@@ -118,6 +119,7 @@ class ProductAdminSerializer(serializers.ModelSerializer):
             "price",
             "sale_price",
             "quantity",
+            "is_active",
             "image",
             "description",
             "author",
@@ -127,6 +129,12 @@ class ProductAdminSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
+        category = attrs["category"] if "category" in attrs else getattr(self.instance, "category", None)
+        is_active = attrs.get("is_active", getattr(self.instance, "is_active", True))
+        if is_active and category is None:
+            raise serializers.ValidationError(
+                {"is_active": "Asigna una categoría para publicar el producto."}
+            )
         price = attrs.get("price", getattr(self.instance, "price", None))
         sale_price = attrs.get("sale_price", getattr(self.instance, "sale_price", None))
         if sale_price is not None and price is not None and sale_price >= price:
@@ -381,11 +389,17 @@ class HomePromoSerializer(serializers.ModelSerializer):
     """Contrato publico: la portada recibe el producto con el precio de su canal."""
 
     kind_label = serializers.CharField(source="get_kind_display", read_only=True)
-    product = ProductSerializer(read_only=True)
+    product = serializers.SerializerMethodField()
 
     class Meta:
         model = HomePromo
         fields = ["id", "kind", "kind_label", "title", "text", "cta_label", "link", "image", "product"]
+
+    def get_product(self, obj):
+        # Un producto oculto no se muestra: la tarjeta usa su enlace, como si no tuviera producto.
+        if obj.product is None or not obj.product.is_visible:
+            return None
+        return ProductSerializer(obj.product, context=self.context).data
 
 
 class PromoProductSummarySerializer(serializers.ModelSerializer):

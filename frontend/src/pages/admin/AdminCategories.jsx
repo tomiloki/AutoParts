@@ -59,9 +59,7 @@ function CategoryRow({ category, count, onRename, onDelete }) {
             <button
               type="button"
               className="btn-ghost btn-mini"
-              onClick={() => onDelete(category)}
-              disabled={count > 0}
-              title={count > 0 ? 'Mueve o elimina sus productos antes de borrarla' : undefined}
+              onClick={() => onDelete(category, count)}
             >
               Eliminar
             </button>
@@ -102,10 +100,20 @@ export default function AdminCategories() {
       onError,
     });
 
-  const remove = (category) => {
-    if (!window.confirm(`¿Eliminar la categoría "${category.name}"?`)) return;
+  const remove = (category, count) => {
+    const consequence = count === 1
+      ? 'Su producto quedará oculto en la tienda hasta que le asignes otra categoría y lo vuelvas a publicar.'
+      : `Sus ${count} productos quedarán ocultos en la tienda hasta que les asignes otra categoría y los vuelvas a publicar.`;
+    const message = count > 0
+      ? `¿Eliminar la categoría "${category.name}"?
+
+${consequence}`
+      : `¿Eliminar la categoría "${category.name}"?`;
+    if (!window.confirm(message)) return;
     run(() => deleteAdminCategory(category.id), {
-      success: 'Categoría eliminada',
+      success: count > 0
+        ? `Categoría eliminada. ${count === 1 ? '1 producto quedó oculto' : `${count} productos quedaron ocultos`} sin categoría.`
+        : 'Categoría eliminada',
       error: 'No fue posible eliminar la categoría.',
     });
   };
@@ -114,7 +122,7 @@ export default function AdminCategories() {
     <>
       <AdminPageHeader
         title="Categorías"
-        description="Ordenan el catálogo y el menú Categorías de la tienda. Solo se pueden eliminar las que no tienen productos."
+        description="Ordenan el catálogo y el menú Categorías de la tienda. Si eliminas una, sus productos quedan ocultos hasta que les asignes otra."
       />
 
       <section className="admin-card" aria-labelledby="admin-new-category-title">

@@ -41,8 +41,13 @@ class CustomTokenObtainPairView(SpanishThrottleMixin, TokenObtainPairView):
     throttle_scope = "login"
 
 
+def visible_products():
+    """Productos que la tienda muestra y vende: publicados y con categoría."""
+    return Product.objects.filter(is_active=True, category__isnull=False)
+
+
 def build_products_queryset(request):
-    queryset = Product.objects.select_related("category").all().order_by("-created_at")
+    queryset = visible_products().select_related("category").order_by("-created_at")
 
     term = (request.query_params.get("q") or request.query_params.get("search") or "").strip()
     if term:
@@ -125,6 +130,8 @@ class CartItemListCreateView(generics.ListCreateAPIView):
         product = serializer.validated_data["product"]
         quantity = serializer.validated_data.get("quantity", 1)
 
+        if not product.is_visible:
+            raise ValidationError("Este producto ya no está disponible.")
         if quantity > product.quantity:
             raise ValidationError(f"Solo quedan {product.quantity} unidades en stock.")
 
@@ -189,6 +196,10 @@ class CreateOrderView(APIView):
             return Response({"error": "El carrito está vacío."}, status=status.HTTP_400_BAD_REQUEST)
 
         for item in cart_items:
+            if not item.product.is_visible:
+                raise ValidationError(
+                    f"{item.product.name} ya no está disponible. Quítalo del carrito para continuar."
+                )
             if item.quantity > item.product.quantity:
                 raise ValidationError(
                     f"Stock insuficiente para {item.product.name}. Quedan {item.product.quantity}."
@@ -317,14 +328,13 @@ class AdminCategoryViewSet(viewsets.ModelViewSet):
     serializer_class = CategorySerializer
     permission_classes = [IsAuthenticated, IsAdminRole]
 
+    @transaction.atomic
     def destroy(self, request, *args, **kwargs):
+        """Elimina la categoría y oculta sus productos hasta que se les asigne otra."""
         category = self.get_object()
-        if category.products.exists():
-            return Response(
-                {"detail": "No se puede eliminar una categoría con productos asociados."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        return super().destroy(request, *args, **kwargs)
+        hidden = category.products.update(category=None, is_active=False)
+        category.delete()
+        return Response({"hidden_products": hidden}, status=status.HTTP_200_OK)
 
 
 class HomePromoListView(generics.ListAPIView):
@@ -335,7 +345,9 @@ class HomePromoListView(generics.ListAPIView):
     pagination_class = None
 
     def get_queryset(self):
-        return HomePromo.objects.filter(is_active=True).select_related("product__category")
+        # Una tarjeta cuyo producto quedó oculto y que no tiene enlace no lleva a ningún lado.
+        orphan = Q(link="") & (Q(product__is_active=False) | Q(product__category__isnull=True))
+        return HomePromo.objects.filter(is_active=True).exclude(orphan).select_related("product__category")
 
 
 class AdminHomePromoViewSet(viewsets.ModelViewSet):

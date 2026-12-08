@@ -13,7 +13,6 @@ import AdminCategories from "./pages/admin/AdminCategories";
 import AdminCustomers from "./pages/admin/AdminCustomers";
 import AdminHomePromos from "./pages/admin/AdminHomePromos";
 import AdminLayout from "./pages/admin/AdminLayout";
-import AdminOffers from "./pages/admin/AdminOffers";
 import AdminOrders from "./pages/admin/AdminOrders";
 import AdminProductForm from "./pages/admin/AdminProductForm";
 import AdminProducts from "./pages/admin/AdminProducts";
@@ -97,7 +96,7 @@ export default function App() {
               <Route path="productos/nuevo" element={<AdminProductForm />} />
               <Route path="productos/:id" element={<AdminProductForm />} />
               <Route path="categorias" element={<AdminCategories />} />
-              <Route path="ofertas" element={<AdminOffers />} />
+              <Route path="ofertas" element={<Navigate to="/admin/productos?oferta=1" replace />} />
               <Route path="portada" element={<AdminHomePromos />} />
               <Route path="clientes" element={<AdminCustomers />} />
               <Route path="*" element={<Navigate to="/admin" replace />} />

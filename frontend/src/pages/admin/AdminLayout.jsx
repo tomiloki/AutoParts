@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
-  BadgePercent,
   FolderTree,
   LayoutDashboard,
   LayoutTemplate,
@@ -18,7 +17,6 @@ export const ADMIN_SECTIONS = [
   { to: '/admin/pedidos', label: 'Pedidos', icon: ShoppingBag },
   { to: '/admin/productos', label: 'Productos', icon: Package },
   { to: '/admin/categorias', label: 'Categorías', icon: FolderTree },
-  { to: '/admin/ofertas', label: 'Ofertas', icon: BadgePercent },
   { to: '/admin/portada', label: 'Portada', icon: LayoutTemplate },
   { to: '/admin/clientes', label: 'Clientes', icon: Users, badge: 'pendingRequests' },
 ];

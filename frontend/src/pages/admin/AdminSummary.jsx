@@ -13,6 +13,7 @@ export default function AdminSummary() {
 
   const pendingRequests = users.filter((user) => user.distributor_requested).length;
   const lowStock = products.filter((product) => product.quantity <= LOW_STOCK).length;
+  const orphanProducts = products.filter((product) => !product.category).length;
   const pendingOrders = orders.filter((order) => order.status === 'pendiente' || order.status === 'pago_en_proceso').length;
 
   const cards = metrics
@@ -34,6 +35,11 @@ export default function AdminSummary() {
       key: 'stock',
       to: '/admin/productos?stock=bajo',
       text: `${lowStock} ${plural(lowStock, 'producto con', 'productos con')} ${LOW_STOCK} unidades o menos`,
+    },
+    orphanProducts > 0 && {
+      key: 'orphans',
+      to: '/admin/productos?estado=sin-categoria',
+      text: `${orphanProducts} ${plural(orphanProducts, 'producto oculto por no tener categoría', 'productos ocultos por no tener categoría')}`,
     },
     pendingOrders > 0 && {
       key: 'orders',

@@ -345,10 +345,6 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.admin-offer-form {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  align-items: start;
-}
 
 .admin-field {
   display: grid;
@@ -532,8 +528,7 @@
 }
 
 @media (max-width: 640px) {
-  .grid-form,
-  .admin-offer-form {
+  .grid-form {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -571,4 +566,48 @@
 /* Tablas cortas (pocas columnas) que caben en el teléfono sin desplazarse. */
 .table-wrap table.is-narrow {
   min-width: 0;
+}
+
+.admin-publish {
+  display: grid;
+  gap: 0.3rem;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  font-size: 0.82rem;
+}
+
+.admin-publish .admin-check {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.admin-status {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.admin-status.is-hidden {
+  background: var(--surface-muted);
+  border: 1px solid var(--border-strong);
+  color: var(--text-2);
+}
+
+.admin-status.is-orphan {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.admin-muted {
+  color: var(--text-3);
+  font-style: italic;
+}
+
+.admin-row-hidden .admin-cell-title {
+  color: var(--text-2);
 }

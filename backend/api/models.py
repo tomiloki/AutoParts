@@ -21,9 +21,13 @@ class Product(models.Model):
     brand = models.CharField(max_length=50, verbose_name=_("Marca"))
     internal_code = models.CharField(max_length=50, verbose_name=_("Codigo interno"))
     name = models.CharField(max_length=200, verbose_name=_("Nombre del producto"))
+    # Al eliminar una categoría sus productos quedan sin categoría y ocultos (ver
+    # AdminCategoryViewSet.destroy); vuelven a la tienda cuando el admin les asigna otra.
     category = models.ForeignKey(
         Category,
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name="products",
         verbose_name=_("Categoria"),
     )
@@ -46,6 +50,11 @@ class Product(models.Model):
         default=0,
         validators=[MinValueValidator(0)],
         verbose_name=_("Cantidad en stock"),
+    )
+    is_active = models.BooleanField(
+        default=True,
+        verbose_name=_("Publicado"),
+        help_text=_("Si está desmarcado, el producto no aparece en la tienda ni se puede comprar."),
     )
     image = models.ImageField(upload_to="products/", null=True, blank=True, verbose_name=_("Imagen"))
     description = models.TextField(blank=True, verbose_name=_("Descripcion tecnica"))
@@ -79,6 +88,11 @@ class Product(models.Model):
 
     def __str__(self):
         return f"{self.name} - {self.brand}"
+
+    @property
+    def is_visible(self):
+        """Se muestra y se vende en la tienda: está publicado y tiene categoría."""
+        return self.is_active and self.category_id is not None
 
     @property
     def on_sale(self):
