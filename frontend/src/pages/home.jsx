@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Boxes, ClipboardList, ShieldCheck, Wrench } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
 import ProductCard from '../components/productCard';
 import { useAuth } from '../context/authContext';
@@ -13,12 +13,35 @@ import '../styles/home.css';
 
 const FEATURED_COUNT = 5;
 
-const SERVICES = [
-  { icon: ShieldCheck, title: 'Compra segura', text: 'Paga con Webpay: débito, crédito o prepago.' },
-  { icon: Boxes, title: 'Stock en línea', text: 'Lo que ves disponible está en bodega.' },
-  { icon: ClipboardList, title: 'Seguimiento de pedidos', text: 'Revisa el estado de cada orden en tu cuenta.' },
-  { icon: Wrench, title: 'Precio para talleres', text: 'Cuenta de distribuidor con precio mayorista.' },
+// Campañas de portada: cada una abre su categoría en el catálogo.
+const PROMOS = [
+  {
+    kicker: 'Mantención',
+    title: 'Todo para el cambio de aceite',
+    text: 'Filtros de aceite y aire Mann, Mahle, Bosch y Fram.',
+    category: 'Filtros de aceite',
+    image: '/categorias/filtros-de-aceite.jpg',
+  },
+  {
+    kicker: 'Frenos',
+    title: 'Pastillas y discos de freno',
+    text: 'Brembo, TRW, ATE y Bosch para frenar seguro.',
+    category: 'Pastillas de freno',
+    image: '/categorias/pastillas-de-freno.jpg',
+  },
+  {
+    kicker: 'Encendido',
+    title: 'Baterías y bujías',
+    text: 'Varta, Bosch, NGK y Denso para que tu auto parta siempre.',
+    category: 'Baterías',
+    image: '/categorias/baterias.jpg',
+  },
 ];
+
+function promoLink(categories, name) {
+  const match = categories.find((category) => category.name === name);
+  return match ? `/catalog?category=${match.id}` : `/catalog?q=${encodeURIComponent(name)}`;
+}
 
 // Prefiere productos con stock de categorías distintas para que la portada no repita lo mismo.
 function pickFeatured(products) {
@@ -88,14 +111,22 @@ export default function Home() {
         </div>
       </section>
 
-      <ul className="page-shell home-services" aria-label="Por qué comprar en AutoParts">
-        {SERVICES.map(({ icon: Icon, title, text }) => (
+      <ul className="page-shell home-promos" aria-label="Campañas">
+        {PROMOS.map(({ kicker, title, text, category, image }) => (
           <li key={title}>
-            <Icon size={22} className="home-services-icon" aria-hidden="true" />
-            <div>
-              <p className="home-services-title">{title}</p>
-              <p className="home-services-text">{text}</p>
-            </div>
+            <Link to={promoLink(categories, category)} className="home-promo">
+              <span className="home-promo-copy">
+                <span className="home-promo-kicker">{kicker}</span>
+                <span className="home-promo-title">{title}</span>
+                <span className="home-promo-text">{text}</span>
+                <span className="home-promo-cta">
+                  Ver productos <ArrowRight size={15} aria-hidden="true" />
+                </span>
+              </span>
+              <span className="home-promo-media" aria-hidden="true">
+                <img src={image} alt="" loading="lazy" width="320" height="240" />
+              </span>
+            </Link>
           </li>
         ))}
       </ul>

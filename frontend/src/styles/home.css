@@ -226,81 +226,102 @@
 }
 
 /* Franja de servicios bajo el banner */
-.home-services {
+.home-promos {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
   margin-top: calc(var(--space-3) - var(--space-6));
   margin-bottom: 0;
   padding: 0;
   list-style: none;
+}
+
+.home-promo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38%;
+  height: 100%;
+  min-height: 150px;
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.home-services li {
+.home-promo:hover,
+.home-promo:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.08);
+}
+
+.home-promo-copy {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
+  flex-direction: column;
+  gap: 0.3rem;
   padding: var(--space-4) var(--space-5);
 }
 
-.home-services li + li {
-  border-left: 1px solid var(--border);
-}
-
-.home-services-icon {
-  flex: none;
+.home-promo-kicker {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--accent);
 }
 
-.home-services-title {
-  margin: 0;
-  font-size: 0.92rem;
-  font-weight: 600;
-  color: var(--text);
+.home-promo-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.25;
 }
 
-.home-services-text {
-  margin: 0.1rem 0 0;
-  font-size: 0.82rem;
-  color: var(--text-2);
+.home-promo-text {
+  font-size: 0.84rem;
   line-height: 1.4;
+  color: var(--text-2);
+}
+
+.home-promo-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: auto;
+  padding-top: var(--space-2);
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.home-promo-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.home-promo:hover .home-promo-media img {
+  transform: scale(1.04);
 }
 
 @media (max-width: 1100px) {
-  .home-services {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .home-promos {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: var(--space-2);
   }
 
-  .home-services li + li {
-    border-left: 0;
-  }
-
-  .home-services li:nth-child(even) {
-    border-left: 1px solid var(--border);
-  }
-
-  .home-services li:nth-child(n + 3) {
-    border-top: 1px solid var(--border);
+  .home-promos li {
+    flex: 0 0 min(360px, 85%);
+    scroll-snap-align: start;
   }
 }
 
-@media (max-width: 640px) {
-  .home-services {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .home-services li {
-    padding: var(--space-3) var(--space-4);
-  }
-
-  .home-services li:nth-child(even) {
-    border-left: 0;
-  }
-
-  .home-services li + li {
-    border-top: 1px solid var(--border);
+@media (prefers-reduced-motion: reduce) {
+  .home-promo-media img {
+    transition: none;
   }
 }
 
