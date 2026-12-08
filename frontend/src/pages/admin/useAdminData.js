@@ -24,6 +24,14 @@ export function firstApiError(err, fallback) {
   return (Array.isArray(first) ? first[0] : first) || fallback;
 }
 
+// Para buscar sin importar mayúsculas ni tildes.
+export function normalize(text) {
+  return String(text || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
 export function categoryIdFor(product) {
   return product.category?.id ?? product.category ?? '';
 }

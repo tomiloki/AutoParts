@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
+import { Search } from 'lucide-react';
 
 import {
   createAdminHomePromo,
@@ -10,7 +11,7 @@ import {
 import { CATEGORY_IMAGE_SLUGS } from '../../utils/categoryImages';
 import { AdminPageHeader } from './AdminLayout';
 import { useConfirm } from './ConfirmDialog';
-import { isVisible } from './useAdminData';
+import { isVisible, normalize } from './useAdminData';
 
 export const PROMO_KINDS = [
   ['oferta', 'Oferta'],
@@ -36,6 +37,8 @@ const PROMO_SLOTS = 3;
 
 // La portada muestra hasta diez destacados, cinco por página en computador.
 export const FEATURED_LIMIT = 10;
+// Resultados que muestra el buscador de destacados; si hay más, pide escribir más.
+const SEARCH_RESULTS = 8;
 
 function photoLabel(slug) {
   const text = slug.replace(/-/g, ' ');
@@ -208,13 +211,22 @@ function featuredState(product) {
 
 // Lista ordenada de destacados. Cada cambio guarda la lista completa de una vez.
 export function FeaturedManager({ featured, products, onSave }) {
-  const [selected, setSelected] = useState('');
+  const [query, setQuery] = useState('');
   const ids = featured.map((product) => product.id);
   const chosen = new Set(ids);
-  const options = products
-    .filter((product) => !chosen.has(product.id) && isVisible(product))
-    .sort((a, b) => a.name.localeCompare(b.name, 'es'));
   const full = ids.length >= FEATURED_LIMIT;
+  // Busca por nombre, marca o SKU entre los productos publicados que todavía no están elegidos.
+  const terms = normalize(query).split(/\s+/).filter(Boolean);
+  const matches = terms.length
+    ? products
+      .filter((product) => !chosen.has(product.id) && isVisible(product))
+      .filter((product) => {
+        const text = normalize(`${product.name} ${product.brand} ${product.sku}`);
+        return terms.every((term) => text.includes(term));
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, 'es'))
+    : [];
+  const shown = matches.slice(0, SEARCH_RESULTS);
 
   const move = (index, step) => {
     const next = [...ids];
@@ -222,11 +234,10 @@ export function FeaturedManager({ featured, products, onSave }) {
     onSave(next);
   };
 
-  const add = async (event) => {
-    event.preventDefault();
-    if (!selected || full) return;
-    const ok = await onSave([...ids, Number(selected)], 'Producto agregado a destacados');
-    if (ok) setSelected('');
+  const add = async (product) => {
+    if (full) return;
+    const ok = await onSave([...ids, product.id], 'Producto agregado a destacados');
+    if (ok) setQuery('');
   };
 
   return (
@@ -292,24 +303,51 @@ export function FeaturedManager({ featured, products, onSave }) {
           </tbody>
         </table>
       </div>
-      <form className="admin-inline-form admin-featured-add" onSubmit={add} aria-label="Agregar producto destacado">
-        <select
-          value={selected}
-          onChange={(event) => setSelected(event.target.value)}
-          disabled={full}
-          aria-label="Producto para destacar"
-        >
-          <option value="">
-            {full ? `Ya hay ${FEATURED_LIMIT}: quita uno para agregar otro` : 'Elige un producto'}
-          </option>
-          {options.map((product) => (
-            <option key={product.id} value={product.id}>
-              {product.name} · {product.sku}{product.quantity <= 0 ? ' (agotado)' : ''}
-            </option>
-          ))}
-        </select>
-        <button className="btn-primary" type="submit" disabled={full || !selected}>Agregar</button>
-      </form>
+      <div className="admin-featured-add" role="search" aria-label="Agregar producto destacado">
+        <label className="admin-search">
+          <Search size={16} aria-hidden="true" />
+          <span className="visually-hidden">Buscar producto para destacar</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            disabled={full}
+            placeholder={
+              full ? `Ya hay ${FEATURED_LIMIT}: quita uno para agregar otro` : 'Busca por nombre, marca o SKU para agregar'
+            }
+          />
+        </label>
+        {terms.length > 0 && (
+          <div className="admin-featured-results" aria-live="polite">
+            {shown.length === 0 && <p className="admin-empty">Sin resultados entre los productos publicados que no están elegidos.</p>}
+            {shown.length > 0 && (
+              <ul aria-label="Resultados">
+                {shown.map((product) => (
+                  <li key={product.id}>
+                    <span className="admin-featured-result-name">
+                      {product.name} <span className="admin-featured-sku">{product.sku}</span>
+                      {product.quantity <= 0 && <span className="admin-featured-soldout">Agotado</span>}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-secondary btn-mini"
+                      onClick={() => add(product)}
+                      aria-label={`Agregar ${product.name}`}
+                    >
+                      Agregar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {matches.length > shown.length && (
+              <p className="admin-empty">
+                {`Y ${matches.length - shown.length} más: escribe algo más para acotar.`}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

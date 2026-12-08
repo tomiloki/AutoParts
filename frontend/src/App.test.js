@@ -588,22 +588,26 @@ test('featured manager reorders, removes and adds products, saving the whole lis
   fireEvent.click(screen.getByRole('button', { name: 'Quitar Bujía NGK' }));
   expect(onSave).toHaveBeenLastCalledWith([1], 'Producto quitado de destacados');
 
-  // Solo se ofrecen los productos visibles que no están elegidos (no el embrague oculto).
-  const select = screen.getByRole('combobox', { name: 'Producto para destacar' });
-  expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual([
-    'Elige un producto',
-    'Pastillas de freno · AP-2',
-  ]);
-  expect(screen.getByRole('button', { name: 'Agregar' })).toBeDisabled();
-  fireEvent.change(select, { target: { value: '2' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Agregar' }));
+  // El buscador encuentra por nombre, marca o SKU, y solo entre los productos visibles que no están
+  // elegidos: ni el embrague oculto ni la bujía, que ya está en la lista.
+  const search = screen.getByRole('searchbox', { name: 'Buscar producto para destacar' });
+  expect(screen.queryByRole('list', { name: 'Resultados' })).not.toBeInTheDocument();
+  fireEvent.change(search, { target: { value: 'sachs' } });
+  expect(screen.getByText(/Sin resultados/)).toBeInTheDocument();
+  fireEvent.change(search, { target: { value: 'BUJIA' } });
+  expect(screen.getByText(/Sin resultados/)).toBeInTheDocument();
+  fireEvent.change(search, { target: { value: 'trw' } });
+  const results = screen.getByRole('list', { name: 'Resultados' });
+  expect(within(results).getAllByRole('listitem')).toHaveLength(1);
+  fireEvent.click(within(results).getByRole('button', { name: 'Agregar Pastillas de freno' }));
   expect(onSave).toHaveBeenLastCalledWith([1, 3, 2], 'Producto agregado a destacados');
-  await waitFor(() => expect(select).toHaveValue(''));
+  await waitFor(() => expect(search).toHaveValue(''));
 
   const full = Array.from({ length: 10 }, (_, index) => ({ id: 50 + index, sku: `S-${index}`, name: `P ${index}`, quantity: 1, is_visible: true }));
   rerender(<FeaturedManager featured={full} products={adminProducts} onSave={onSave} />);
-  expect(screen.getByRole('combobox', { name: 'Producto para destacar' })).toBeDisabled();
-  expect(screen.getByText('Ya hay 10: quita uno para agregar otro')).toBeInTheDocument();
+  const fullSearch = screen.getByRole('searchbox', { name: 'Buscar producto para destacar' });
+  expect(fullSearch).toBeDisabled();
+  expect(fullSearch).toHaveAttribute('placeholder', 'Ya hay 10: quita uno para agregar otro');
 });
 
 test('admin home page saves the featured list through the API', async () => {

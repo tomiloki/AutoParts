@@ -1198,12 +1198,48 @@
 }
 
 .admin-featured-add {
+  max-width: 640px;
   margin-top: var(--space-4);
 }
 
-.admin-featured-add select {
-  flex: 1 1 260px;
-  max-width: 460px;
+.admin-featured-add .admin-search {
+  display: block;
+}
+
+.admin-featured-results {
+  margin-top: var(--space-2);
+}
+
+.admin-featured-results ul {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  list-style: none;
+}
+
+.admin-featured-results li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+
+.admin-featured-results li + li {
+  border-top: 1px solid var(--border);
+}
+
+.admin-featured-result-name {
+  min-width: 0;
+  font-size: 0.9rem;
+}
+
+.admin-featured-soldout {
+  margin-left: var(--space-2);
+  color: var(--warning);
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
 /* Al tocar "Editar" en la portada, el formulario queda bajo el encabezado fijo. */
@@ -1441,10 +1477,6 @@
   .admin-featured-table .cell-state { grid-area: state; justify-self: end; font-size: 0.84rem; font-weight: 600; }
   .admin-featured-table .cell-title { grid-area: title; color: var(--text); font-weight: 600; }
   .admin-featured-table .cell-actions { grid-area: actions; padding-top: var(--space-2); border-top: 1px solid var(--border); }
-
-  .admin-featured-add select {
-    max-width: none;
-  }
 
   /* Clientes: cuenta y empresa; abajo el tipo y el estado, cada uno con su selector. */
   .table-wrap.is-stacked .admin-customers-table tr {
