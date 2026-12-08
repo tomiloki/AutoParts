@@ -4,8 +4,9 @@ import { Plus, Search } from 'lucide-react';
 
 import { deleteAdminProduct } from '../../services/adminService';
 import { AdminPageHeader } from './AdminLayout';
+import { useConfirm } from './ConfirmDialog';
 import AdminPagination, { paginate } from './AdminPagination';
-import { LOW_STOCK, categoryIdFor, discountPercent, formatCLP, isVisible } from './useAdminData';
+import { LOW_STOCK, categoryIdFor, discountPercent, formatCLP, hasActiveOffer, isVisible } from './useAdminData';
 
 const normalize = (text) =>
   String(text || '')
@@ -14,12 +15,13 @@ const normalize = (text) =>
     .replace(/[̀-ͯ]/g, '');
 
 export default function AdminProducts() {
+  const [dialog, confirm] = useConfirm();
   const { categories, products, run } = useOutletContext();
   const [params, setParams] = useSearchParams();
   const query = params.get('q') || '';
   const category = params.get('categoria') || '';
   const stock = params.get('stock') || '';
-  const onSale = params.get('oferta') === '1';
+  const offer = params.get('oferta') || '';
   const status = params.get('estado') || '';
   const page = Number(params.get('pagina')) || 1;
 
@@ -38,24 +40,36 @@ export default function AdminProducts() {
       if (category && String(categoryIdFor(product)) !== category) return false;
       if (stock === 'bajo' && product.quantity > LOW_STOCK) return false;
       if (stock === 'agotado' && product.quantity > 0) return false;
-      if (onSale && product.sale_price == null) return false;
+      if (offer === '1' && !hasActiveOffer(product)) return false;
+      if (offer === 'pausadas' && (product.sale_price == null || hasActiveOffer(product))) return false;
       if (status === 'publicados' && !isVisible(product)) return false;
       if (status === 'ocultos' && isVisible(product)) return false;
       if (status === 'sin-categoria' && product.category) return false;
       const haystack = normalize(`${product.name} ${product.sku} ${product.brand} ${product.internal_code}`);
       return words.every((word) => haystack.includes(word));
     });
-  }, [products, query, category, stock, onSale, status]);
+  }, [products, query, category, stock, offer, status]);
 
-  const hasFilters = Boolean(query || category || stock || onSale || status);
+  const hasFilters = Boolean(query || category || stock || offer || status);
   const pageData = paginate(filtered, page);
   const goToPage = (next) => {
     setFilter('pagina', next > 1 ? String(next) : '');
     window.scrollTo({ top: 0 });
   };
 
-  const remove = (product) => {
-    if (!window.confirm(`¿Eliminar el producto "${product.name}"? Esta acción no se puede deshacer.`)) return;
+  const remove = async (product) => {
+    const confirmed = await confirm({
+      title: 'Eliminar producto',
+      message: (
+        <p>
+          <strong>{product.name}</strong> se borra del catálogo y no se puede deshacer. Si solo quieres
+          sacarlo de la tienda, desmárcalo como publicado.
+        </p>
+      ),
+      confirmLabel: 'Eliminar producto',
+      danger: true,
+    });
+    if (!confirmed) return;
     run(() => deleteAdminProduct(product.id), {
       success: 'Producto eliminado',
       error: 'No fue posible eliminar el producto.',
@@ -64,6 +78,7 @@ export default function AdminProducts() {
 
   return (
     <>
+      {dialog}
       <AdminPageHeader
         title="Productos"
         description={`${products.length} productos en el catálogo.`}
@@ -95,26 +110,30 @@ export default function AdminProducts() {
               ))}
             </select>
           </label>
-          <label className="admin-filter">
-            <span className="visually-hidden">Stock</span>
+          <label className="admin-filter is-labeled">
+            <span>Stock</span>
             <select value={stock} onChange={(event) => setFilter('stock', event.target.value)}>
-              <option value="">Todo el stock</option>
+              <option value="">Todos</option>
               <option value="bajo">Stock bajo ({LOW_STOCK} o menos)</option>
               <option value="agotado">Agotados</option>
             </select>
           </label>
-          <label className="admin-filter">
-            <span className="visually-hidden">Estado</span>
+          <label className="admin-filter is-labeled">
+            <span>Estado</span>
             <select value={status} onChange={(event) => setFilter('estado', event.target.value)}>
-              <option value="">Publicados y ocultos</option>
+              <option value="">Todos</option>
               <option value="publicados">Publicados</option>
               <option value="ocultos">Ocultos</option>
               <option value="sin-categoria">Sin categoría</option>
             </select>
           </label>
-          <label className="admin-check">
-            <input type="checkbox" checked={onSale} onChange={(event) => setFilter('oferta', event.target.checked ? '1' : '')} />
-            Solo en oferta
+          <label className="admin-filter is-labeled">
+            <span>Oferta</span>
+            <select value={offer} onChange={(event) => setFilter('oferta', event.target.value)}>
+              <option value="">Todos</option>
+              <option value="1">Activas</option>
+              <option value="pausadas">Pausadas</option>
+            </select>
           </label>
         </div>
 
@@ -160,14 +179,19 @@ export default function AdminProducts() {
                     )}
                   </td>
                   <td className="num">
-                    {product.sale_price != null ? (
+                    {hasActiveOffer(product) ? (
                       <>
                         <span className="admin-price-old">{formatCLP(product.price)}</span>
                         <span className="admin-sale-price">{formatCLP(product.sale_price)}</span>
                         <span className="admin-cell-meta">-{discountPercent(product)}%</span>
                       </>
                     ) : (
-                      formatCLP(product.price)
+                      <>
+                        {formatCLP(product.price)}
+                        {product.sale_price != null && (
+                          <span className="admin-cell-meta">Oferta pausada: {formatCLP(product.sale_price)}</span>
+                        )}
+                      </>
                     )}
                   </td>
                   <td className="num">

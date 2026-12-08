@@ -52,6 +52,7 @@ class ProductSerializer(serializers.ModelSerializer):
     is_b2b_price = serializers.SerializerMethodField()
     on_sale = serializers.BooleanField(read_only=True)
     discount_percent = serializers.IntegerField(read_only=True)
+    sale_price = serializers.SerializerMethodField()
 
     class Meta:
         model = Product
@@ -90,6 +91,10 @@ class ProductSerializer(serializers.ModelSerializer):
     def get_effective_price(self, obj):
         return self._channel_price(obj.current_price)
 
+    def get_sale_price(self, obj):
+        # Una oferta pausada no se muestra en la tienda.
+        return str(obj.sale_price) if obj.on_sale else None
+
     def get_regular_price(self, obj):
         """Precio del mismo canal sin la oferta, para mostrarlo tachado."""
         return self._channel_price(obj.price)
@@ -118,6 +123,7 @@ class ProductAdminSerializer(serializers.ModelSerializer):
             "category_id",
             "price",
             "sale_price",
+            "sale_active",
             "quantity",
             "is_active",
             "image",

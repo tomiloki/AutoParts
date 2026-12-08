@@ -6,6 +6,7 @@ import { toast } from 'react-toastify';
 import { ROLE_LABELS, labelFor } from '../../constants/labels';
 import { cancelAdminOrder, getAdminOrder, retryAdminRefund } from '../../services/adminService';
 import { AdminPageHeader } from './AdminLayout';
+import { useConfirm } from './ConfirmDialog';
 import { OrderStatus, PaymentStatus } from './AdminStatus';
 import { firstApiError, formatCLP, formatDateTime, useAdminRequest } from './useAdminData';
 
@@ -13,15 +14,21 @@ const ACTIONS = {
   cancel: {
     label: 'Cancelar pedido',
     className: 'btn-secondary admin-btn-danger',
-    confirm: (order) =>
-      `¿Cancelar el pedido #${order.id}? El cliente ya no podrá pagarlo. Si alcanza a pagar en Webpay, el cobro se devuelve solo.`,
+    danger: true,
+    confirm: (order) => ({
+      title: `Cancelar el pedido #${order.id}`,
+      message: 'El cliente ya no podrá pagarlo. Si alcanza a pagar en Webpay, el cobro se le devuelve solo.',
+    }),
     run: cancelAdminOrder,
     success: 'Pedido cancelado',
   },
   retry_refund: {
     label: 'Reintentar reembolso',
     className: 'btn-primary',
-    confirm: (order) => `¿Pedir otra vez a Transbank que devuelva ${formatCLP(order.payment?.amount)} al cliente?`,
+    confirm: (order) => ({
+      title: 'Reintentar reembolso',
+      message: `Se le pide otra vez a Transbank que devuelva ${formatCLP(order.payment?.amount)} al cliente.`,
+    }),
     run: retryAdminRefund,
     success: 'Reembolso hecho',
   },
@@ -46,13 +53,22 @@ export default function AdminOrderDetail() {
   const { data, error, loading } = useAdminRequest(fetchOrder, { id });
   const [updated, setUpdated] = useState(null);
   const [busy, setBusy] = useState('');
+  const [dialog, confirm] = useConfirm();
 
   // Lo que devuelve una acción reemplaza al pedido cargado, sin volver a pedirlo.
   const order = updated && data && updated.id === data.id ? updated : data;
 
   const runAction = useCallback(async (key) => {
     const action = ACTIONS[key];
-    if (!window.confirm(action.confirm(order))) return;
+    const { title, message } = action.confirm(order);
+    const confirmed = await confirm({
+      title,
+      message: <p>{message}</p>,
+      confirmLabel: action.label,
+      cancelLabel: 'Volver',
+      danger: action.danger,
+    });
+    if (!confirmed) return;
     setBusy(key);
     try {
       setUpdated(await action.run(order.id));
@@ -62,7 +78,7 @@ export default function AdminOrderDetail() {
     } finally {
       setBusy('');
     }
-  }, [order]);
+  }, [order, confirm]);
 
   const back = (
     <Link to={backTo} className="admin-back-link">
@@ -87,6 +103,7 @@ export default function AdminOrderDetail() {
 
   return (
     <>
+      {dialog}
       {back}
       <AdminPageHeader
         title={`Pedido #${order.id}`}

@@ -292,6 +292,29 @@ class EcommerceApiTests(APITestCase):
         self.product.refresh_from_db()
         self.assertIsNone(self.product.sale_price)
 
+    def test_paused_offer_keeps_its_price_but_charges_the_regular_one(self):
+        self.authenticate("admin1")
+        url = f"/api/admin/products/{self.product.id}/"
+        paused = self.client.patch(url, {"sale_price": "8000", "sale_active": False}, format="json")
+        self.assertEqual(paused.status_code, status.HTTP_200_OK)
+        self.assertEqual(paused.data["sale_price"], "8000.00")
+        self.assertFalse(paused.data["sale_active"])
+
+        self.client.credentials()
+        detail = self.client.get(f"/api/products/{self.product.id}/").data
+        self.assertFalse(detail["on_sale"])
+        self.assertIsNone(detail["sale_price"])
+        self.assertEqual(detail["effective_price"], 10000.0)
+        self.assertEqual(self.client.get("/api/products/", {"on_sale": "1"}).data["count"], 0)
+        self.assertEqual(self._order_for("customer1").data["items"][0]["price"], 10000.0)
+
+        # Al reactivarla vuelve el mismo precio de oferta, sin escribirlo de nuevo.
+        self.client.credentials()
+        self.authenticate("admin1")
+        self.client.patch(url, {"sale_active": True}, format="json")
+        self.client.credentials()
+        self.assertEqual(self.client.get(f"/api/products/{self.product.id}/").data["effective_price"], 8000.0)
+
     def test_home_promos_lists_active_promos_in_order_with_product_price(self):
         self.product.sale_price = Decimal("8000")
         self.product.save()

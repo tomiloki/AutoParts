@@ -46,6 +46,8 @@ class Product(models.Model):
         verbose_name=_("Precio oferta CLP"),
         help_text=_("Opcional. Si se indica, debe ser menor que el precio y es el que se cobra."),
     )
+    # Pausar una oferta guarda su precio para volver a activarla después.
+    sale_active = models.BooleanField(default=True, verbose_name=_("Oferta activa"))
     quantity = models.IntegerField(
         default=0,
         validators=[MinValueValidator(0)],
@@ -96,7 +98,7 @@ class Product(models.Model):
 
     @property
     def on_sale(self):
-        return self.sale_price is not None and self.sale_price < self.price
+        return self.sale_active and self.sale_price is not None and self.sale_price < self.price
 
     @property
     def current_price(self):

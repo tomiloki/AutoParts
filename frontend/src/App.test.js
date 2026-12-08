@@ -690,9 +690,11 @@ test('admin products filters by search, stock and offers', async () => {
   expect(screen.queryByTestId('admin-product-1')).not.toBeInTheDocument();
 
   fireEvent.change(screen.getByRole('searchbox', { name: /^Buscar productos/ }), { target: { value: '' } });
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Solo en oferta' }));
+  fireEvent.change(screen.getByRole('combobox', { name: /^Oferta/ }), { target: { value: '1' } });
   expect(screen.getByTestId('admin-product-2')).toBeInTheDocument();
   expect(screen.queryByTestId('admin-product-1')).not.toBeInTheDocument();
+  fireEvent.change(screen.getByRole('combobox', { name: /^Oferta/ }), { target: { value: 'pausadas' } });
+  expect(screen.queryByTestId('admin-product-2')).not.toBeInTheDocument();
 });
 
 test('admin product form picks a brand from the list and only publishes products with a category', async () => {
@@ -708,6 +710,13 @@ test('admin product form picks a brand from the list and only publishes products
   ]);
   expect(brand).toHaveValue('Sachs');
 
+  const saleActive = screen.getByTestId('admin-product-sale-active');
+  expect(saleActive).toBeDisabled();
+  fireEvent.change(within(form).getByRole('spinbutton', { name: /^Precio de oferta/ }), { target: { value: '80000' } });
+  expect(saleActive).toBeEnabled();
+  fireEvent.click(saleActive);
+  expect(within(form).getByText('Pausada: se guarda el precio de oferta, pero la tienda cobra el normal.')).toBeInTheDocument();
+
   const published = screen.getByTestId('admin-product-active');
   expect(published).toBeDisabled();
   expect(published).not.toBeChecked();
@@ -721,7 +730,7 @@ test('admin product form picks a brand from the list and only publishes products
   fireEvent.click(within(form).getByRole('button', { name: 'Guardar cambios' }));
 
   await waitFor(() => expect(adminService.updateAdminProduct).toHaveBeenCalledWith(4, expect.objectContaining({
-    brand: 'Bosch', category_id: 2, is_active: true,
+    brand: 'Bosch', category_id: 2, is_active: true, sale_price: 80000, sale_active: false,
   })));
 });
 
@@ -741,15 +750,29 @@ test('admin categories renames a category and warns that deleting it hides its p
   mockAdminData();
   adminService.updateAdminCategory.mockResolvedValue({});
   adminService.deleteAdminCategory.mockResolvedValue({ hidden_products: 2 });
-  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
 
   renderAdmin('/admin/categorias');
 
-  const filtros = await screen.findByTestId('admin-category-1');
+  // Escape cierra la ventana sin borrar nada.
+  const embragues = await screen.findByTestId('admin-category-4');
+  fireEvent.click(within(embragues).getByRole('button', { name: 'Eliminar' }));
+  fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+  const filtros = screen.getByTestId('admin-category-1');
   fireEvent.click(within(filtros).getByRole('button', { name: 'Eliminar' }));
-  expect(confirm.mock.calls[0][0]).toContain('Sus 2 productos quedarán ocultos en la tienda hasta que les asignes otra categoría');
+  const dialog = await screen.findByRole('dialog', { name: 'Eliminar la categoría "Filtros"' });
+  expect(dialog).toHaveTextContent('Sus 2 productos quedarán ocultos en la tienda hasta que les asignes otra categoría');
+  const submit = within(dialog).getByRole('button', { name: 'Eliminar categoría' });
+  expect(submit).toBeDisabled();
+  const word = within(dialog).getByRole('textbox', { name: /Escribe eliminar para confirmar/ });
+  fireEvent.change(word, { target: { value: 'elimina' } });
+  expect(submit).toBeDisabled();
+  fireEvent.change(word, { target: { value: ' Eliminar ' } });
+  fireEvent.click(submit);
   await waitFor(() => expect(adminService.deleteAdminCategory).toHaveBeenCalledWith(1));
-  confirm.mockRestore();
+  expect(adminService.deleteAdminCategory).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
   fireEvent.click(within(filtros).getByRole('button', { name: 'Renombrar' }));
   fireEvent.change(within(filtros).getByRole('textbox', { name: 'Nuevo nombre para Filtros' }), { target: { value: 'Filtros y aceites' } });
@@ -823,7 +846,6 @@ test('admin order detail only offers the actions its status allows', async () =>
   };
   adminService.getAdminOrder.mockResolvedValue(detail);
   adminService.cancelAdminOrder.mockResolvedValue({ ...detail, status: 'cancelado', actions: [] });
-  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
 
   renderAdmin('/admin/pedidos/9');
 
@@ -834,9 +856,10 @@ test('admin order detail only offers the actions its status allows', async () =>
   expect(screen.queryByTestId('admin-order-action-retry_refund')).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByTestId('admin-order-action-cancel'));
-  expect(confirm.mock.calls[0][0]).toContain('¿Cancelar el pedido #9?');
+  const dialog = await screen.findByRole('dialog', { name: 'Cancelar el pedido #9' });
+  expect(within(dialog).getByRole('button', { name: 'Volver' })).toHaveFocus();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar pedido' }));
   await waitFor(() => expect(adminService.cancelAdminOrder).toHaveBeenCalledWith(9));
   expect(await screen.findByText('Cancelado')).toBeInTheDocument();
   expect(screen.queryByTestId('admin-order-action-cancel')).not.toBeInTheDocument();
-  confirm.mockRestore();
 });

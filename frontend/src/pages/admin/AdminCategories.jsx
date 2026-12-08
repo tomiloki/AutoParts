@@ -3,6 +3,7 @@ import { Link, useOutletContext } from 'react-router-dom';
 
 import { createAdminCategory, deleteAdminCategory, updateAdminCategory } from '../../services/adminService';
 import { AdminPageHeader } from './AdminLayout';
+import { useConfirm } from './ConfirmDialog';
 import { categoryIdFor } from './useAdminData';
 
 function CategoryRow({ category, count, onRename, onDelete }) {
@@ -71,6 +72,7 @@ function CategoryRow({ category, count, onRename, onDelete }) {
 }
 
 export default function AdminCategories() {
+  const [dialog, confirm] = useConfirm();
   const { categories, products, run } = useOutletContext();
   const [name, setName] = useState('');
   const [error, setError] = useState('');
@@ -100,16 +102,18 @@ export default function AdminCategories() {
       onError,
     });
 
-  const remove = (category, count) => {
-    const consequence = count === 1
-      ? 'Su producto quedará oculto en la tienda hasta que le asignes otra categoría y lo vuelvas a publicar.'
-      : `Sus ${count} productos quedarán ocultos en la tienda hasta que les asignes otra categoría y los vuelvas a publicar.`;
-    const message = count > 0
-      ? `¿Eliminar la categoría "${category.name}"?
-
-${consequence}`
-      : `¿Eliminar la categoría "${category.name}"?`;
-    if (!window.confirm(message)) return;
+  const remove = async (category, count) => {
+    let consequence = 'No tiene productos, así que la tienda no cambia.';
+    if (count === 1) consequence = 'Su producto quedará oculto en la tienda hasta que le asignes otra categoría y lo vuelvas a publicar.';
+    if (count > 1) consequence = `Sus ${count} productos quedarán ocultos en la tienda hasta que les asignes otra categoría y los vuelvas a publicar.`;
+    const confirmed = await confirm({
+      title: `Eliminar la categoría "${category.name}"`,
+      message: <p>{consequence}</p>,
+      confirmLabel: 'Eliminar categoría',
+      danger: true,
+      typeToConfirm: 'eliminar',
+    });
+    if (!confirmed) return;
     run(() => deleteAdminCategory(category.id), {
       success: count > 0
         ? `Categoría eliminada. ${count === 1 ? '1 producto quedó oculto' : `${count} productos quedaron ocultos`} sin categoría.`
@@ -120,6 +124,7 @@ ${consequence}`
 
   return (
     <>
+      {dialog}
       <AdminPageHeader
         title="Categorías"
         description="Ordenan el catálogo y el menú Categorías de la tienda. Si eliminas una, sus productos quedan ocultos hasta que les asignes otra."

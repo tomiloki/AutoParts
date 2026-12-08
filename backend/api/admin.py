@@ -11,7 +11,7 @@ class CategoryAdmin(admin.ModelAdmin):
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ("id", "sku", "name", "brand", "category", "price", "sale_price", "quantity")
+    list_display = ("id", "sku", "name", "brand", "category", "price", "sale_price", "sale_active", "quantity")
     list_filter = ("category", "brand")
     search_fields = ("sku", "name", "brand", "internal_code")
 

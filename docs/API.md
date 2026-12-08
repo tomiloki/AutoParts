@@ -95,6 +95,7 @@ Notas:
   - `is_active` indica si el producto está publicado. La tienda solo muestra y vende productos publicados y con categoría; publicar uno sin categoría responde `400`
   - `DELETE` responde `400` si el producto tiene pedidos asociados (se conserva el historial de ventas); para retirarlo del catálogo se deja su stock en 0.
   - `author` es de solo lectura: el backend guarda el usuario administrador que creó el producto.
+  - `sale_active` pausa o reactiva la oferta sin borrar `sale_price`: con la oferta pausada la tienda no muestra `sale_price` y cobra el precio normal.
 - `GET/POST /api/admin/categories/`, `PATCH/DELETE /api/admin/categories/{id}/`: el nombre no se puede repetir (sin distinguir mayúsculas). Al eliminar una categoría sus productos quedan sin categoría y ocultos; la respuesta indica cuántos en `hidden_products`
 - `GET /api/admin/orders/`: páginas de 20, del más reciente al más antiguo
   - filtros: `status`, `segment` (`b2c` o `b2b`), `date_from` y `date_to` (`AAAA-MM-DD`, día del pedido) y `q`

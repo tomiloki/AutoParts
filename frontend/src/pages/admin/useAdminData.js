@@ -32,6 +32,11 @@ export function isVisible(product) {
   return product.is_active !== false && Boolean(product.category);
 }
 
+// Tiene precio de oferta y la oferta no está pausada.
+export function hasActiveOffer(product) {
+  return product.sale_price != null && product.sale_active !== false;
+}
+
 export function discountPercent(product) {
   if (product.sale_price == null || !Number(product.price)) return 0;
   return Math.round((1 - Number(product.sale_price) / Number(product.price)) * 100);

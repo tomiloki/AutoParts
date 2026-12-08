@@ -221,6 +221,19 @@
   min-width: 190px;
 }
 
+/* Filtro con su nombre a la vista: la opción por defecto puede decir solo "Todos". */
+.admin-filter.is-labeled {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-2);
+  font-size: 0.86rem;
+}
+
+.admin-filter.is-labeled select {
+  min-width: 130px;
+}
+
 .admin-count {
   margin: var(--space-3) 0 0;
   color: var(--text-3);
@@ -685,10 +698,11 @@
   outline-offset: -2px;
 }
 
+/* Desde y Hasta van juntos: si no caben en la fila, bajan los dos. */
 .admin-date-range {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
+  flex: 0 0 auto;
+  gap: var(--space-3);
 }
 
 .admin-date {
@@ -1064,9 +1078,18 @@
     grid-row: 2;
   }
 
-  .admin-date-range,
+  .admin-date-range {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
   .admin-date {
     flex: 1 1 140px;
+  }
+
+  .admin-filter.is-labeled select {
+    flex: 1;
   }
 
   .admin-date input {
@@ -1075,5 +1098,78 @@
 
   .admin-order-totals {
     justify-content: stretch;
+  }
+}
+
+/* Ventana de confirmación */
+.admin-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: rgba(16, 24, 40, 0.45);
+}
+
+.admin-modal {
+  width: min(100%, 440px);
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: 0 20px 48px rgba(16, 24, 40, 0.22);
+}
+
+.admin-modal h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+
+.admin-modal-message {
+  margin-top: var(--space-2);
+  color: var(--text-2);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.admin-modal-message p {
+  margin: 0;
+}
+
+.admin-modal-type {
+  margin-top: var(--space-4);
+  font-size: 0.88rem;
+}
+
+.admin-modal-type strong {
+  color: var(--danger);
+}
+
+.admin-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+.admin-btn-destroy,
+.admin-btn-destroy:hover:not(:disabled) {
+  background: var(--danger);
+}
+
+.admin-btn-destroy:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+.admin-modal-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+@media (max-width: 480px) {
+  .admin-modal-actions button {
+    flex: 1 1 100%;
   }
 }

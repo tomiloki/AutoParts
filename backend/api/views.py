@@ -70,7 +70,7 @@ def build_products_queryset(request):
         queryset = queryset.filter(category_id=category_id)
 
     if request.query_params.get("on_sale", "").lower() in ("1", "true"):
-        queryset = queryset.filter(sale_price__isnull=False, sale_price__lt=F("price"))
+        queryset = queryset.filter(sale_active=True, sale_price__isnull=False, sale_price__lt=F("price"))
 
     channel = request.query_params.get("channel", "b2c").lower()
     if channel == "b2b":
