@@ -72,16 +72,20 @@ export default function OrderSummary() {
   }
   if (!order) return null;
 
+  // Fecha corta ("7 dic 2026, 7:18 p. m.") para que quepa en una línea en el celular.
   const formattedDate = new Intl.DateTimeFormat('es-CL', {
-    dateStyle: 'long',
-    timeStyle: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
   }).format(new Date(order.created_at));
 
   return (
     <main className="page-shell order-summary-page fade-in-up">
       <article className="order-summary-card">
         <header className="order-header">
-          <div>
+          <div className="order-heading">
             <p className="order-label">Orden #{order.id}</p>
             <h1>Resumen de compra</h1>
             <p className="order-date">Emitida el {formattedDate}</p>
@@ -130,10 +134,11 @@ export default function OrderSummary() {
               {processing ? 'Redirigiendo...' : 'Pagar con Webpay'}
             </button>
           ) : (
-            <p className="payment-status">Este pedido ya no requiere pago adicional.</p>
+            <>
+              <p className="payment-status">Este pedido ya no requiere pago adicional.</p>
+              <Link to="/profile" className="btn-secondary">Ver mis pedidos</Link>
+            </>
           )}
-
-          <Link to="/profile" className="btn-secondary">Ver historial</Link>
           <Link to="/" className="btn-ghost">Volver al inicio</Link>
         </footer>
       </article>

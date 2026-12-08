@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 
+import { CarouselDots, useAutoplay, useCarousel } from '../components/Carousel';
 import ProductCard from '../components/productCard';
 import { useAuth } from '../context/authContext';
 import { getCategories } from '../services/categoryService';
@@ -13,6 +14,14 @@ import '../styles/catalog.css';
 import '../styles/home.css';
 
 const FEATURED_COUNT = 5;
+
+// En celular las categorías y las marcas van en dos filas que se deslizan de a una página. La grilla se
+// llena por columnas, así que cada página se reordena para que se lea de izquierda a derecha.
+function pageOrder(index, rows, cols) {
+  const size = rows * cols;
+  const k = index % size;
+  return Math.floor(index / size) * size + (k % cols) * rows + Math.floor(k / cols);
+}
 
 const formatCLP = (value) => `$${Math.round(value).toLocaleString('es-CL')}`;
 
@@ -90,6 +99,14 @@ export default function Home() {
   const [promos, setPromos] = useState([]);
   const [loadingPromos, setLoadingPromos] = useState(true);
   const [loadingProducts, setLoadingProducts] = useState(true);
+  const promosRef = useRef(null);
+  const categoriesRef = useRef(null);
+  const promoPages = useCarousel(promosRef, loadingPromos ? 0 : promos.length);
+  const stopPromos = useAutoplay(promosRef, promoPages);
+  const categoryPages = useCarousel(categoriesRef, categories.length);
+  const featuredRef = useRef(null);
+  const brandsRef = useRef(null);
+  const brandPages = useCarousel(brandsRef, BRANDS.length);
 
   useEffect(() => {
     let mounted = true;
@@ -116,6 +133,7 @@ export default function Home() {
     const promotedIds = new Set(promos.map((promo) => promo.product?.id).filter(Boolean));
     return pickFeatured(latestProducts, promotedIds);
   }, [latestProducts, promos]);
+  const featuredPages = useCarousel(featuredRef, loadingProducts ? 0 : featured.length);
 
   return (
     <main className="home-page fade-in-up">
@@ -143,19 +161,22 @@ export default function Home() {
       </section>
 
       {(loadingPromos || promos.length > 0) && (
-        <ul className="page-shell home-promos" aria-label="Promociones" aria-busy={loadingPromos}>
-          {loadingPromos
-            ? Array.from({ length: PROMO_SLOTS }).map((_, index) => (
-              <li key={index} aria-hidden="true">
-                <div className="home-promo skeleton" />
-              </li>
-            ))
-            : promos.map((promo) => (
-              <li key={promo.id}>
-                <PromoCard promo={promo} />
-              </li>
-            ))}
-        </ul>
+        <div className="home-promos-block">
+          <ul ref={promosRef} className="page-shell home-promos" aria-label="Promociones" aria-busy={loadingPromos}>
+            {loadingPromos
+              ? Array.from({ length: PROMO_SLOTS }).map((_, index) => (
+                <li key={index} aria-hidden="true">
+                  <div className="home-promo skeleton" />
+                </li>
+              ))
+              : promos.map((promo) => (
+                <li key={promo.id}>
+                  <PromoCard promo={promo} />
+                </li>
+              ))}
+          </ul>
+          <CarouselDots {...promoPages} label="Promociones" onSelect={stopPromos} />
+        </div>
       )}
 
       <section className="page-shell home-section" aria-labelledby="home-categories-title">
@@ -163,9 +184,9 @@ export default function Home() {
           <h2 id="home-categories-title">Comprar por categoría</h2>
           <Link to="/catalog" className="section-link">Ver todo</Link>
         </div>
-        <ul className="category-grid" data-testid="home-categories">
-          {categories.map((category) => (
-            <li key={category.id}>
+        <ul ref={categoriesRef} className="category-grid" data-testid="home-categories">
+          {categories.map((category, index) => (
+            <li key={category.id} style={{ '--mobile-order': pageOrder(index, 2, 2) }}>
               <Link to={`/catalog?category=${category.id}`} className="category-tile">
                 <span className="category-tile-media">
                   <img
@@ -181,6 +202,7 @@ export default function Home() {
             </li>
           ))}
         </ul>
+        <CarouselDots {...categoryPages} label="Categorías" />
       </section>
 
       <section className="page-shell home-section" aria-labelledby="home-featured-title">
@@ -195,11 +217,14 @@ export default function Home() {
             ))}
           </div>
         ) : (
-          <div className="product-grid featured-grid">
-            {featured.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
+          <>
+            <div ref={featuredRef} className="product-grid featured-grid">
+              {featured.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
+            <CarouselDots {...featuredPages} label="Productos destacados" />
+          </>
         )}
       </section>
 
@@ -207,9 +232,9 @@ export default function Home() {
         <div className="section-head">
           <h2 id="home-brands-title">Marcas destacadas</h2>
         </div>
-        <ul className="brand-grid">
-          {BRANDS.map(({ name, logo }) => (
-            <li key={name}>
+        <ul ref={brandsRef} className="brand-grid">
+          {BRANDS.map(({ name, logo }, index) => (
+            <li key={name} style={{ '--mobile-order': pageOrder(index, 2, 3) }}>
               <Link
                 to={`/catalog?q=${encodeURIComponent(name)}`}
                 className={`brand-tile${logo ? ' has-logo' : ''}`}
@@ -224,6 +249,7 @@ export default function Home() {
             </li>
           ))}
         </ul>
+        <CarouselDots {...brandPages} label="Marcas" />
       </section>
 
       {!isDistributor && (

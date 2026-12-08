@@ -142,8 +142,8 @@ export default function AdminProducts() {
           {pageData.pages > 1 && ` · mostrando ${pageData.from}–${pageData.to}`}
         </p>
 
-        <div className="table-wrap">
-          <table>
+        <div className="table-wrap is-stacked">
+          <table className="admin-products-table">
             <thead>
               <tr>
                 <th>Producto</th>
@@ -164,12 +164,12 @@ export default function AdminProducts() {
                   data-testid={`admin-product-${product.id}`}
                   className={isVisible(product) ? undefined : 'admin-row-hidden'}
                 >
-                  <td>
+                  <td className="cell-name">
                     <span className="admin-cell-title">{product.name}</span>
                     <span className="admin-cell-meta">{product.sku} · {product.brand}</span>
                   </td>
-                  <td>{product.category?.name || <span className="admin-muted">Sin categoría</span>}</td>
-                  <td>
+                  <td className="cell-category">{product.category?.name || <span className="admin-muted">Sin categoría</span>}</td>
+                  <td className="cell-state">
                     {isVisible(product) ? (
                       'Publicado'
                     ) : (
@@ -178,7 +178,7 @@ export default function AdminProducts() {
                       </span>
                     )}
                   </td>
-                  <td className="num">
+                  <td className="cell-price num">
                     {hasActiveOffer(product) ? (
                       <>
                         <span className="admin-price-old">{formatCLP(product.price)}</span>
@@ -194,12 +194,13 @@ export default function AdminProducts() {
                       </>
                     )}
                   </td>
-                  <td className="num">
+                  <td className="cell-stock num">
+                    <span className="admin-mobile-only admin-cell-label">Stock </span>
                     <span className={product.quantity === 0 ? 'admin-stock is-out' : product.quantity <= LOW_STOCK ? 'admin-stock is-low' : 'admin-stock'}>
                       {product.quantity}
                     </span>
                   </td>
-                  <td>
+                  <td className="cell-actions">
                     <div className="table-actions">
                       <Link to={`/admin/productos/${product.id}`} className="btn-secondary btn-mini">Editar</Link>
                       <button type="button" className="btn-ghost btn-mini" onClick={() => remove(product)}>

@@ -5,13 +5,18 @@ import { useAuth } from '../context/authContext';
 import { getUserOrders, getUserProfile } from '../services/userService';
 import '../styles/profile.css';
 import { ORDER_STATUS_LABELS, ROLE_LABELS, labelFor } from '../constants/labels';
+import LoadMore from '../components/LoadMore';
 import ProductImage from '../components/ProductImage';
+
+// El historial se muestra de a poco: un cliente frecuente puede tener cientos de pedidos.
+const ORDERS_STEP = 10;
 
 export default function Profile() {
   const { logout } = useAuth();
   const [user, setUser] = useState(null);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [shown, setShown] = useState(ORDERS_STEP);
 
   useEffect(() => {
     let mounted = true;
@@ -90,7 +95,7 @@ export default function Profile() {
           <p className="state-panel">Aún no tienes pedidos. Revisa el catálogo para comenzar.</p>
         ) : (
           <div className="orders-container" data-testid="profile-orders-list">
-            {orders.map((order) => (
+            {orders.slice(0, shown).map((order) => (
               <article key={order.id} className="order-card" data-testid={`profile-order-${order.id}`}>
                 <header>
                   <h3>Pedido #{order.id}</h3>
@@ -110,13 +115,22 @@ export default function Profile() {
 
                 <footer>
                   <p className="order-total">
-                    Total con IVA: <strong>${Math.round(order.total_with_tax).toLocaleString('es-CL')} CLP</strong>
+                    <span>Total con IVA</span> <strong>${Math.round(order.total_with_tax).toLocaleString('es-CL')} CLP</strong>
                   </p>
                   <Link to={`/order/${order.id}`} className="btn-secondary">Ver detalle</Link>
                 </footer>
               </article>
             ))}
           </div>
+        )}
+        {orders.length > ORDERS_STEP && (
+          <LoadMore
+            shown={Math.min(shown, orders.length)}
+            total={orders.length}
+            hasMore={shown < orders.length}
+            onLoadMore={() => setShown((count) => count + ORDERS_STEP)}
+            noun="pedidos"
+          />
         )}
       </section>
     </main>

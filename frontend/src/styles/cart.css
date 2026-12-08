@@ -104,14 +104,14 @@
 .qty-control {
   display: flex;
   align-items: center;
-  height: 36px;
+  height: 40px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--surface);
 }
 
 .qty-control button {
-  width: 2rem;
+  width: 40px;
   height: 100%;
   border: 0;
   background: transparent;
@@ -149,7 +149,8 @@
 }
 
 .btn-remove {
-  padding: 0.35rem 0.5rem;
+  min-height: 40px;
+  padding: 0 0.5rem;
   border: 0;
   background: transparent;
   color: var(--text-3);

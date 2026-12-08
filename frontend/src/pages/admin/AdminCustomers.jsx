@@ -6,6 +6,7 @@ import { ROLE_LABELS, labelFor } from '../../constants/labels';
 import { updateAdminUser } from '../../services/adminService';
 import { formatRut } from '../../components/CompanyFields';
 import { AdminPageHeader } from './AdminLayout';
+import AdminPagination, { paginate } from './AdminPagination';
 import { useConfirm } from './ConfirmDialog';
 import { USER_ROLES } from './useAdminData';
 
@@ -87,6 +88,7 @@ export default function AdminCustomers() {
   const { users, run } = useOutletContext();
   const [query, setQuery] = useState('');
   const [role, setRole] = useState('');
+  const [page, setPage] = useState(1);
 
   const filtered = useMemo(() => {
     const text = query.trim().toLowerCase();
@@ -97,6 +99,8 @@ export default function AdminCustomers() {
       return `${user.username} ${user.email} ${company}`.toLowerCase().includes(text);
     });
   }, [users, query, role]);
+
+  const pageData = paginate(filtered, page);
 
   const update = (user, payload, success) =>
     run(() => updateAdminUser(user.id, payload), { success, error: 'No fue posible actualizar la cuenta.' });
@@ -141,13 +145,13 @@ export default function AdminCustomers() {
             <input
               type="search"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => { setQuery(event.target.value); setPage(1); }}
               placeholder="Buscar por usuario, email o empresa"
             />
           </label>
           <label className="admin-filter">
             <span className="visually-hidden">Tipo de cuenta</span>
-            <select value={role} onChange={(event) => setRole(event.target.value)}>
+            <select value={role} onChange={(event) => { setRole(event.target.value); setPage(1); }}>
               <option value="">Todos los tipos</option>
               {USER_ROLES.map((value) => (
                 <option key={value} value={value}>{labelFor(ROLE_LABELS, value)}</option>
@@ -155,10 +159,13 @@ export default function AdminCustomers() {
             </select>
           </label>
         </div>
-        <p className="admin-count" aria-live="polite">{filtered.length} de {users.length} cuentas</p>
+        <p className="admin-count" aria-live="polite">
+          {filtered.length} de {users.length} cuentas
+          {pageData.pages > 1 && ` · mostrando ${pageData.from}–${pageData.to}`}
+        </p>
 
-        <div className="table-wrap">
-          <table>
+        <div className="table-wrap is-stacked">
+          <table className="admin-customers-table">
             <thead>
               <tr>
                 <th>Cuenta</th>
@@ -171,14 +178,18 @@ export default function AdminCustomers() {
               {filtered.length === 0 && (
                 <tr><td colSpan={4}>Ninguna cuenta coincide con la búsqueda.</td></tr>
               )}
-              {filtered.map((user) => (
+              {pageData.items.map((user) => (
                 <tr key={user.id} data-testid={`admin-user-${user.id}`}>
-                  <td>
+                  <td className="cell-account">
                     <span className="admin-cell-title">{user.username}</span>
                     <span className="admin-cell-meta">{user.email}</span>
                   </td>
-                  <td>{user.distributor_application?.business_name || '-'}</td>
-                  <td>
+                  <td className="cell-company">
+                    <span className="admin-mobile-only admin-cell-label">Empresa </span>
+                    {user.distributor_application?.business_name || '-'}
+                  </td>
+                  <td className="cell-role">
+                    <span className="admin-mobile-only admin-cell-label is-block" aria-hidden="true">Tipo</span>
                     <select
                       aria-label={`Tipo de cuenta de ${user.username}`}
                       value={user.role}
@@ -189,7 +200,8 @@ export default function AdminCustomers() {
                       ))}
                     </select>
                   </td>
-                  <td>
+                  <td className="cell-active">
+                    <span className="admin-mobile-only admin-cell-label is-block" aria-hidden="true">Estado</span>
                     <select
                       aria-label={`Estado de la cuenta de ${user.username}`}
                       value={user.is_active ? 'true' : 'false'}
@@ -204,6 +216,7 @@ export default function AdminCustomers() {
             </tbody>
           </table>
         </div>
+        <AdminPagination current={pageData.current} pages={pageData.pages} onChange={setPage} label="Páginas de cuentas" />
       </section>
     </>
   );

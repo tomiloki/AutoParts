@@ -1,6 +1,6 @@
 import React from 'react';
 
-export const PAGE_SIZE = 20;
+export const PAGE_SIZE = 10;
 
 export function paginate(items, page) {
   const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
