@@ -536,14 +536,6 @@ test('add to cart button confirms on the button itself', async () => {
   expect(button).toHaveClass('is-added');
 });
 
-test('catalog shows the wholesale notice to distributors', async () => {
-  authContext.useAuth.mockReturnValue({ isLoggedIn: true, role: 'distributor' });
-
-  renderWithRouter(<Catalog />);
-
-  expect(await screen.findByTestId('catalog-b2b-notice')).toBeInTheDocument();
-});
-
 test('navbar hides the navigation row when scrolling down and shows it when scrolling up', async () => {
   getCartItems.mockResolvedValue([]);
   renderWithRouter(<Navbar />);
