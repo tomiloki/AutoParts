@@ -2,18 +2,19 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 
-import { CarouselDots, useAutoplay, useCarousel } from '../components/Carousel';
+import { CarouselArrows, CarouselDots, useAutoplay, useCarousel } from '../components/Carousel';
 import ProductCard from '../components/ProductCard';
 import { useAuth } from '../context/authContext';
 import { getCategories } from '../services/categoryService';
 import { getProducts } from '../services/productService';
-import { getHomePromos } from '../services/promoService';
+import { getHomeFeatured, getHomePromos } from '../services/promoService';
 import { categoryImageFor } from '../utils/categoryImages';
 import { PRODUCT_PLACEHOLDER } from '../components/ProductImage';
 import '../styles/catalog.css';
 import '../styles/home.css';
 
-const FEATURED_COUNT = 4;
+// Cinco por página en computador y dos en celular: dos páginas y cinco, respectivamente.
+const FEATURED_COUNT = 10;
 
 // En celular las categorías y las marcas van en dos filas que se deslizan de a una página. La grilla se
 // llena por columnas, así que cada página se reordena para que se lea de izquierda a derecha.
@@ -57,10 +58,11 @@ function PromoCard({ promo }) {
   );
 }
 
-// Prefiere productos con stock de categorías distintas para que la portada no repita lo mismo.
-// Los productos que ya están en las promociones de arriba no se repiten aquí.
-function pickFeatured(products, promotedIds) {
-  const inStock = products.filter((product) => product.quantity > 0 && !promotedIds.has(product.id));
+// Completa los destacados que no eligió el admin. Prefiere productos con stock de categorías distintas
+// para que la portada no repita lo mismo, y no repite lo que ya está arriba ni lo elegido.
+function pickFeatured(products, excludedIds, count) {
+  if (count <= 0) return [];
+  const inStock = products.filter((product) => product.quantity > 0 && !excludedIds.has(product.id));
   const seen = new Set();
   const varied = inStock.filter((product) => {
     const key = product.category?.id;
@@ -69,7 +71,7 @@ function pickFeatured(products, promotedIds) {
     return true;
   });
   const rest = inStock.filter((product) => !varied.includes(product));
-  return [...varied, ...rest].slice(0, FEATURED_COUNT);
+  return [...varied, ...rest].slice(0, count);
 }
 
 // Marcas con productos en el catálogo de demostración; cada una busca por nombre.
@@ -95,6 +97,7 @@ export default function Home() {
   const { isLoggedIn, role } = useAuth();
   const isDistributor = isLoggedIn && (role === 'distributor' || role === 'admin');
   const [categories, setCategories] = useState([]);
+  const [chosenFeatured, setChosenFeatured] = useState([]);
   const [latestProducts, setLatestProducts] = useState([]);
   const [promos, setPromos] = useState([]);
   const [loadingPromos, setLoadingPromos] = useState(true);
@@ -113,9 +116,15 @@ export default function Home() {
     getCategories()
       .then((data) => mounted && setCategories(data))
       .catch(() => mounted && setCategories([]));
-    // Tres páginas del catálogo dan categorías suficientes para no repetir productos parecidos.
-    Promise.allSettled([1, 2, 3].map((page) => getProducts({ page })))
-      .then((pages) => {
+    // Primero los destacados que eligió el admin. Si no alcanzan, tres páginas del catálogo dan
+    // categorías suficientes para completarlos sin repetir productos parecidos.
+    getHomeFeatured()
+      .catch(() => [])
+      .then(async (chosen) => {
+        if (!mounted) return;
+        setChosenFeatured(chosen);
+        if (chosen.length >= FEATURED_COUNT) return;
+        const pages = await Promise.allSettled([1, 2, 3].map((page) => getProducts({ page })));
         if (!mounted) return;
         const products = pages
           .filter((result) => result.status === 'fulfilled')
@@ -133,9 +142,13 @@ export default function Home() {
   }, []);
 
   const featured = useMemo(() => {
-    const promotedIds = new Set(promos.map((promo) => promo.product?.id).filter(Boolean));
-    return pickFeatured(latestProducts, promotedIds);
-  }, [latestProducts, promos]);
+    const chosen = chosenFeatured.slice(0, FEATURED_COUNT);
+    const excludedIds = new Set([
+      ...promos.map((promo) => promo.product?.id).filter(Boolean),
+      ...chosen.map((product) => product.id),
+    ]);
+    return [...chosen, ...pickFeatured(latestProducts, excludedIds, FEATURED_COUNT - chosen.length)];
+  }, [chosenFeatured, latestProducts, promos]);
   const featuredPages = useCarousel(featuredRef, loadingProducts ? 0 : featured.length);
 
   return (
@@ -214,17 +227,22 @@ export default function Home() {
           <Link to="/catalog" className="section-link">Ver catálogo</Link>
         </div>
         {loadingProducts ? (
-          <div className="product-grid featured-grid" aria-hidden="true">
-            {Array.from({ length: FEATURED_COUNT }).map((_, index) => (
-              <div key={index} className="catalog-skeleton-card skeleton" />
-            ))}
+          <div className="carousel-frame featured-frame">
+            <div className="product-grid featured-grid" aria-hidden="true">
+              {Array.from({ length: FEATURED_COUNT }).map((_, index) => (
+                <div key={index} className="catalog-skeleton-card skeleton" />
+              ))}
+            </div>
           </div>
         ) : (
           <>
-            <div ref={featuredRef} className="product-grid featured-grid">
-              {featured.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
+            <div className="carousel-frame featured-frame">
+              <div ref={featuredRef} className="product-grid featured-grid" data-testid="home-featured">
+                {featured.map((product) => (
+                  <ProductCard key={product.id} product={product} />
+                ))}
+              </div>
+              <CarouselArrows {...featuredPages} label="Productos destacados" />
             </div>
             <CarouselDots {...featuredPages} label="Productos destacados" />
           </>

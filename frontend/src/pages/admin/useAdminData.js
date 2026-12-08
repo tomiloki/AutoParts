@@ -3,6 +3,7 @@ import { toast } from 'react-toastify';
 
 import {
   getAdminCategories,
+  getAdminHomeFeatured,
   getAdminHomePromos,
   getAdminProducts,
   getAdminUsers,
@@ -57,23 +58,26 @@ export function useAdminData() {
     users: [],
     categories: [],
     promos: [],
+    featured: [],
   });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
   const reload = useCallback(async () => {
     try {
-      const [products, users, categories, promos] = await Promise.all([
+      const [products, users, categories, promos, featured] = await Promise.all([
         getAdminProducts(),
         getAdminUsers(),
         getAdminCategories(),
         getAdminHomePromos(),
+        getAdminHomeFeatured(),
       ]);
       setData({
         products: listOf(products),
         users: listOf(users),
         categories: listOf(categories),
         promos: listOf(promos),
+        featured: listOf(featured),
       });
       setLoadError('');
     } catch {

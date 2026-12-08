@@ -29,8 +29,9 @@ Se entra con los botones de cuentas demo de la página de login (cliente, distri
 - Precios con IVA incluido para clientes finales y precios netos más IVA para distribuidores.
 - Fotos referenciales por categoría, de Wikimedia Commons con licencias libres ([créditos](docs/CREDITOS-IMAGENES.md)).
 - Alta de distribuidores con aprobación: el cliente envía los datos de su empresa (razón social, RUT validado con dígito verificador, giro, dirección y teléfono) al registrarse o desde la página Distribuidores, y compra como cliente hasta que un administrador revisa esos datos en Administración > Clientes y aprueba la solicitud.
-- Panel de administración en `/admin` con menú lateral y una página por sección: Resumen (ventas de los últimos 7, 30 o 90 días contra el período anterior, ventas por día, clientes finales contra distribuidores, productos más vendidos y lo que está por revisar), Pedidos (pestañas de pedidos y pagos con filtros por estado, tipo de cliente, fechas y búsqueda; detalle de cada pedido con cancelar si no se ha pagado y reintentar un reembolso), Productos (búsqueda y filtros por categoría, estado, stock y oferta; formulario aparte con la marca como selector, el precio de oferta, que se puede pausar sin borrarlo, y si está publicado), Categorías (para eliminar una hay que escribir "eliminar"; sus productos quedan ocultos hasta que se les asigne otra), Portada (las tarjetas bajo el banner) y Clientes (solicitudes de distribuidor con los datos de la empresa).
+- Panel de administración en `/admin` con menú lateral y una página por sección: Resumen (ventas de los últimos 7, 30 o 90 días contra el período anterior, ventas por día, clientes finales contra distribuidores, productos más vendidos y lo que está por revisar), Pedidos (pestañas de pedidos y pagos con filtros por estado, tipo de cliente, fechas y búsqueda; detalle de cada pedido con cancelar si no se ha pagado y reintentar un reembolso), Productos (búsqueda y filtros por categoría, estado, stock y oferta; formulario aparte con la marca como selector, el precio de oferta, que se puede pausar sin borrarlo, y si está publicado), Categorías (para eliminar una hay que escribir "eliminar"; sus productos quedan ocultos hasta que se les asigne otra), Portada (las tarjetas bajo el banner y los productos destacados) y Clientes (solicitudes de distribuidor con los datos de la empresa).
 - Promociones de portada editables: tres espacios bajo el banner para empujar una oferta, una marca o una liquidación; si apuntan a un producto muestran su precio vigente.
+- Productos destacados elegidos por el administrador: hasta diez, en el orden que él fija, en un carrusel de cinco por página en computador (con flechas) y dos en celular. Los agotados se saltan y, si elige menos de diez, la portada completa el resto con productos de categorías distintas.
 - Diseño adaptado a celular: menú lateral, carruseles en la portada y las tablas del panel de administración como tarjetas.
 - Documentación de la API con OpenAPI (Swagger UI y ReDoc).
 - Logs estructurados en JSON y header `X-Request-ID` para trazar cada request.
@@ -96,7 +97,7 @@ Con `DEMO_MODE=true` la demo pública queda protegida:
 
 - Las cuentas demo no se pueden desactivar ni cambiar de tipo desde el panel.
 - El `/admin/` de Django no se publica (`DJANGO_ADMIN_ENABLED=true` lo vuelve a abrir), y `admin_portfolio` no es superusuario.
-- Cada día a las 07:00 UTC, el cron de Vercel llama a `GET /api/cron/reset-demo/` con `Authorization: Bearer <CRON_SECRET>`. Así la tienda vuelve a su estado original: catálogo, cuentas, ofertas y pedidos demo.
+- Cada día a las 07:00 UTC, el cron de Vercel llama a `GET /api/cron/reset-demo/` con `Authorization: Bearer <CRON_SECRET>`. Así la tienda vuelve a su estado original: catálogo, cuentas, ofertas, portada y pedidos demo.
 
 ## Endpoints principales
 
@@ -105,11 +106,11 @@ Con `DEMO_MODE=true` la demo pública queda protegida:
 | Autenticación | `POST /api/token/`, `POST /api/token/refresh/`, `POST /api/register/` |
 | Distribuidores | `GET/POST /api/distributor-application/` |
 | Catálogo | `GET /api/products/` (filtros `q`, `category`, `on_sale`, `channel=b2b`) |
-| Portada | `GET /api/home-promos/` |
+| Portada | `GET /api/home-promos/`, `GET /api/home-featured/` |
 | Carrito | `GET/POST /api/cart/`, `PATCH/DELETE /api/cart/{id}/` |
 | Órdenes | `POST /api/orders/`, `GET /api/orders/{id}/`, `GET /api/orders/user/` |
 | Webpay | `POST /api/webpay/init/`, `POST /api/webpay/return/`, `POST /api/webpay/commit/` |
-| Administración | `/api/admin/metrics/`, `/api/admin/products/`, `/api/admin/categories/`, `/api/admin/orders/`, `/api/admin/payments/`, `/api/admin/users/`, `/api/admin/home-promos/` |
+| Administración | `/api/admin/metrics/`, `/api/admin/products/`, `/api/admin/categories/`, `/api/admin/orders/`, `/api/admin/payments/`, `/api/admin/users/`, `/api/admin/home-promos/`, `/api/admin/home-featured/` |
 
 El registro público permite crear cuentas de cliente o solicitar una cuenta de distribuidor con los datos de la empresa; un cliente ya registrado también puede pedirla desde la página Distribuidores. La solicitud queda pendiente hasta que un administrador la aprueba desde el panel de administración; recién ahí se habilitan el canal B2B y los precios mayoristas, que el backend aplica al crear cada orden. Detalle completo en [docs/API.md](docs/API.md).
 

@@ -11,6 +11,7 @@ from .models import (
     CartItem,
     Category,
     DistributorApplication,
+    FeaturedProduct,
     HomePromo,
     Order,
     OrderItem,
@@ -511,6 +512,36 @@ class PromoProductSummarySerializer(serializers.ModelSerializer):
     class Meta:
         model = Product
         fields = ["id", "sku", "name"]
+
+
+class FeaturedProductSummarySerializer(serializers.ModelSerializer):
+    """Un destacado en Administración > Portada, con lo necesario para saber si la portada lo muestra."""
+
+    is_visible = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = Product
+        fields = ["id", "sku", "name", "quantity", "is_visible"]
+        read_only_fields = fields
+
+
+class FeaturedProductsUpdateSerializer(serializers.Serializer):
+    """La lista completa de destacados, en orden. Reemplaza la anterior."""
+
+    product_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1),
+        allow_empty=True,
+        max_length=FeaturedProduct.LIMIT,
+        error_messages={"max_length": f"Elige hasta {FeaturedProduct.LIMIT} productos."},
+    )
+
+    def validate_product_ids(self, value):
+        if len(set(value)) != len(value):
+            raise serializers.ValidationError("Un producto aparece dos veces.")
+        found = set(Product.objects.filter(id__in=value).values_list("id", flat=True))
+        if len(found) != len(value):
+            raise serializers.ValidationError("Uno de los productos ya no existe.")
+        return value
 
 
 class HomePromoAdminSerializer(serializers.ModelSerializer):
