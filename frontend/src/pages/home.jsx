@@ -13,7 +13,7 @@ import { PRODUCT_PLACEHOLDER } from '../components/ProductImage';
 import '../styles/catalog.css';
 import '../styles/home.css';
 
-const FEATURED_COUNT = 5;
+const FEATURED_COUNT = 4;
 
 // En celular las categorías y las marcas van en dos filas que se deslizan de a una página. La grilla se
 // llena por columnas, así que cada página se reordena para que se lea de izquierda a derecha.
@@ -113,12 +113,15 @@ export default function Home() {
     getCategories()
       .then((data) => mounted && setCategories(data))
       .catch(() => mounted && setCategories([]));
-    getProducts({ page: 1 })
-      .then((data) => {
+    // Tres páginas del catálogo dan categorías suficientes para no repetir productos parecidos.
+    Promise.allSettled([1, 2, 3].map((page) => getProducts({ page })))
+      .then((pages) => {
         if (!mounted) return;
-        setLatestProducts(data.results ?? data);
+        const products = pages
+          .filter((result) => result.status === 'fulfilled')
+          .flatMap(({ value }) => value.results ?? value);
+        setLatestProducts([...new Map(products.map((product) => [product.id, product])).values()]);
       })
-      .catch(() => mounted && setLatestProducts([]))
       .finally(() => mounted && setLoadingProducts(false));
     getHomePromos()
       .then((data) => mounted && setPromos(data.slice(0, PROMO_SLOTS)))
