@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .admin_reports import PERIODS, sales_report
+from .demo import PROTECTED_ACCOUNT_MESSAGE, is_protected_demo_account
 from .models import CartItem, Category, DistributorApplication, HomePromo, Order, OrderItem, Payment, Product, User
 from .permissions import IsAdminRole
 from .services import expire_stale_orders, has_b2b_pricing, unit_price_for
@@ -586,6 +587,8 @@ class AdminUserViewSet(viewsets.ModelViewSet):
 
     def partial_update(self, request, *args, **kwargs):
         user = self.get_object()
+        if is_protected_demo_account(user):
+            return Response({"detail": PROTECTED_ACCOUNT_MESSAGE}, status=status.HTTP_403_FORBIDDEN)
         if "role" in request.data:
             role = request.data["role"]
             if role not in {"customer", "distributor", "admin"}:

@@ -1187,3 +1187,153 @@ class SecretKeySettingsTests(SimpleTestCase):
     def test_debug_allows_placeholder_secret_key(self):
         result = self._load_settings(DJANGO_DEBUG="True", DJANGO_SECRET_KEY="replace-me-with-a-strong-secret")
         self.assertEqual(result.returncode, 0, result.stderr)
+
+
+class SettingsFromEnvironmentTests(SimpleTestCase):
+    """Carga settings en un proceso aparte con distintas variables de entorno."""
+
+    def _settings(self, expression, **env):
+        clean_env = {
+            key: value
+            for key, value in os.environ.items()
+            if not key.startswith(("DJANGO_", "WEBPAY_", "VERCEL", "DATABASE_URL", "DEMO_MODE"))
+        }
+        clean_env.update({"DJANGO_DEBUG": "True", **env})
+        result = subprocess.run(
+            [sys.executable, "-c", f"import backend.settings as s; print({expression})"],
+            cwd=settings.BASE_DIR,
+            env=clean_env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout.strip()
+
+    def test_database_url_takes_precedence(self):
+        db = self._settings(
+            "s.DATABASES['default']",
+            DATABASE_URL="postgres://tienda:clave@db.example.com:5432/autoparts?sslmode=require",
+            DJANGO_DB_ENGINE="sqlite",
+        )
+        self.assertIn("'ENGINE': 'django.db.backends.postgresql'", db)
+        self.assertIn("'HOST': 'db.example.com'", db)
+        self.assertIn("'sslmode': 'require'", db)
+        self.assertIn("'DISABLE_SERVER_SIDE_CURSORS': True", db)
+
+    def test_vercel_hosts_are_allowed_and_https_is_trusted(self):
+        out = self._settings(
+            "s.ALLOWED_HOSTS, getattr(s, 'SECURE_PROXY_SSL_HEADER', None)",
+            VERCEL="1",
+            VERCEL_URL="autoparts-api-abc123.vercel.app",
+            VERCEL_PROJECT_PRODUCTION_URL="autoparts-api.vercel.app",
+        )
+        self.assertIn("autoparts-api-abc123.vercel.app", out)
+        self.assertIn("'autoparts-api.vercel.app'", out)
+        self.assertIn("HTTP_X_FORWARDED_PROTO", out)
+
+    def test_webpay_integration_uses_public_test_credentials(self):
+        self.assertEqual(self._settings("bool(s.WEBPAY_COMMERCE_CODE and s.WEBPAY_API_KEY)"), "True")
+        placeholder = self._settings(
+            "bool(s.WEBPAY_COMMERCE_CODE)", WEBPAY_COMMERCE_CODE="replace-me-with-webpay-sandbox-commerce-code"
+        )
+        self.assertEqual(placeholder, "True")
+        production = self._settings("repr(s.WEBPAY_COMMERCE_CODE)", WEBPAY_HOST="https://webpay3g.transbank.cl")
+        self.assertEqual(production, "''")
+
+    def test_demo_mode_closes_django_admin_unless_reopened(self):
+        self.assertEqual(self._settings("s.DJANGO_ADMIN_ENABLED"), "True")
+        self.assertEqual(self._settings("s.DJANGO_ADMIN_ENABLED", DEMO_MODE="true"), "False")
+        self.assertEqual(
+            self._settings("s.DJANGO_ADMIN_ENABLED", DEMO_MODE="true", DJANGO_ADMIN_ENABLED="true"), "True"
+        )
+
+    def test_pyproject_lists_the_same_dependencies_as_requirements(self):
+        import tomllib
+
+        with open(settings.BASE_DIR / "pyproject.toml", "rb") as handle:
+            pyproject = tomllib.load(handle)
+        requirements = (settings.BASE_DIR / "requirements.txt").read_text(encoding="utf-8").split()
+        self.assertEqual(pyproject["project"]["dependencies"], requirements)
+
+
+class DjangoAdminUrlTests(SimpleTestCase):
+    def _has_admin(self):
+        from backend.urls import build_urlpatterns
+
+        return any(str(pattern.pattern) == "admin/" for pattern in build_urlpatterns())
+
+    def test_admin_is_published_only_when_enabled(self):
+        with override_settings(DJANGO_ADMIN_ENABLED=True):
+            self.assertTrue(self._has_admin())
+        with override_settings(DJANGO_ADMIN_ENABLED=False):
+            self.assertFalse(self._has_admin())
+
+
+@override_settings(DEMO_MODE=True, CRON_SECRET="cron-de-prueba")
+class PublicDemoTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.password = "StrongPass123!"
+        self.admin = User.objects.create_user(
+            username="admin_propio", email="a@example.com", password=self.password, role="admin", is_staff=True
+        )
+        self.demo_customer = User.objects.create_user(
+            username="cliente_demo", email="c@example.com", password=self.password, role="customer"
+        )
+        self.other_customer = User.objects.create_user(
+            username="cliente_nuevo", email="n@example.com", password=self.password, role="customer"
+        )
+        token = self.client.post(
+            "/api/token/", {"username": "admin_propio", "password": self.password}, format="json"
+        ).data["access"]
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+
+    def test_demo_accounts_cannot_be_deactivated_or_change_role(self):
+        for payload in ({"is_active": False}, {"role": "admin"}):
+            response = self.client.patch(f"/api/admin/users/{self.demo_customer.id}/", payload, format="json")
+            self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+            self.assertIn("cuentas de demostración", response.data["detail"])
+        self.demo_customer.refresh_from_db()
+        self.assertTrue(self.demo_customer.is_active)
+        self.assertEqual(self.demo_customer.role, "customer")
+
+        response = self.client.patch(f"/api/admin/users/{self.other_customer.id}/", {"is_active": False}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_demo_accounts_can_be_edited_outside_demo_mode(self):
+        with override_settings(DEMO_MODE=False):
+            response = self.client.patch(f"/api/admin/users/{self.demo_customer.id}/", {"is_active": False}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_bootstrap_admin_is_not_superuser_in_demo_mode(self):
+        call_command("bootstrap_portfolio", "--skip-fixtures", stdout=StringIO())
+        demo_admin = User.objects.get(username="admin_portfolio")
+        self.assertEqual(demo_admin.role, "admin")
+        self.assertFalse(demo_admin.is_superuser)
+
+    def test_reset_requires_the_cron_secret(self):
+        self.client.credentials()
+        self.assertEqual(self.client.get("/api/cron/reset-demo/").status_code, status.HTTP_401_UNAUTHORIZED)
+        wrong = self.client.get("/api/cron/reset-demo/", HTTP_AUTHORIZATION="Bearer otra-clave")
+        self.assertEqual(wrong.status_code, status.HTTP_401_UNAUTHORIZED)
+        with override_settings(DEMO_MODE=False):
+            off = self.client.get("/api/cron/reset-demo/", HTTP_AUTHORIZATION="Bearer cron-de-prueba")
+        self.assertEqual(off.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertTrue(User.objects.filter(username="cliente_nuevo").exists())
+
+    def test_reset_restores_the_original_store(self):
+        self.client.credentials()
+        response = self.client.get("/api/cron/reset-demo/", HTTP_AUTHORIZATION="Bearer cron-de-prueba")
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+
+        self.assertFalse(User.objects.filter(username__in=["admin_propio", "cliente_nuevo"]).exists())
+        self.assertEqual(
+            set(User.objects.values_list("username", flat=True)),
+            {"admin_portfolio", "cliente_demo", "dist_demo", "cliente_qa", "dist_qa"},
+        )
+        self.assertTrue(Product.objects.filter(sku="AP-00014", quantity=0).exists())
+        self.assertTrue(Payment.objects.filter(token_ws__startswith="demo-").exists())
+        login = self.client.post(
+            "/api/token/", {"username": "cliente_demo", "password": "local-demo-customer-password"}, format="json"
+        )
+        self.assertEqual(login.status_code, status.HTTP_200_OK)

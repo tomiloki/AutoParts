@@ -2,6 +2,7 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
 
 
@@ -32,6 +33,22 @@ if SECRET_KEY in PLACEHOLDER_SECRET_KEYS or SECRET_KEY.startswith("django-insecu
     SECRET_KEY = "django-insecure-solo-para-desarrollo-local"
 
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+# En Vercel el dominio de cada despliegue llega en estas variables; así no hay que repetirlo a mano.
+for _vercel_var in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
+    _vercel_host = os.getenv(_vercel_var, "").strip()
+    if _vercel_host and _vercel_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_vercel_host)
+
+CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
+# Detrás de un proxy con HTTPS (Vercel, Render, Nginx) para que las URLs absolutas salgan con https.
+if env_bool("DJANGO_BEHIND_HTTPS_PROXY", bool(os.getenv("VERCEL"))):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Demo pública: cuentas demo que no se pueden modificar, sin /admin/ de Django y con reinicio diario.
+DEMO_MODE = env_bool("DEMO_MODE", False)
+DJANGO_ADMIN_ENABLED = env_bool("DJANGO_ADMIN_ENABLED", not DEMO_MODE)
+# Vercel lo manda como "Authorization: Bearer <CRON_SECRET>" al llamar al cron de reinicio.
+CRON_SECRET = os.getenv("CRON_SECRET", "").strip()
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -87,7 +104,19 @@ TEMPLATES = [
 WSGI_APPLICATION = "backend.wsgi.application"
 
 DB_ENGINE = os.getenv("DJANGO_DB_ENGINE", "postgres").lower()
-if DB_ENGINE == "sqlite":
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+if DATABASE_URL:
+    # Neon, Render o cualquier Postgres administrado entregan la conexión en una sola URL.
+    DATABASES = {
+        "default": dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=int(os.getenv("POSTGRES_CONN_MAX_AGE", "60")),
+            conn_health_checks=True,
+        )
+    }
+    # El pooler de Neon (PgBouncer en modo transacción) no admite cursores del lado del servidor.
+    DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
+elif DB_ENGINE == "sqlite":
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
@@ -169,9 +198,24 @@ SIMPLE_JWT = {
     "TOKEN_OBTAIN_SERIALIZER": "api.serializers.CustomTokenObtainPairSerializer",
 }
 
-WEBPAY_HOST = os.getenv("WEBPAY_HOST", "https://webpay3gint.transbank.cl")
-WEBPAY_COMMERCE_CODE = os.getenv("WEBPAY_COMMERCE_CODE", "")
-WEBPAY_API_KEY = os.getenv("WEBPAY_API_KEY", "")
+WEBPAY_INTEGRATION_HOST = "https://webpay3gint.transbank.cl"
+WEBPAY_HOST = os.getenv("WEBPAY_HOST", WEBPAY_INTEGRATION_HOST).strip().rstrip("/")
+
+
+def webpay_credential(name: str) -> str:
+    value = os.getenv(name, "").strip()
+    return "" if value.startswith("replace-me") else value
+
+
+WEBPAY_COMMERCE_CODE = webpay_credential("WEBPAY_COMMERCE_CODE")
+WEBPAY_API_KEY = webpay_credential("WEBPAY_API_KEY")
+if WEBPAY_HOST == WEBPAY_INTEGRATION_HOST and not (WEBPAY_COMMERCE_CODE or WEBPAY_API_KEY):
+    # Ambiente de integración: Transbank publica estas credenciales de prueba y el SDK las incluye.
+    from transbank.common.integration_api_keys import IntegrationApiKeys
+    from transbank.common.integration_commerce_codes import IntegrationCommerceCodes
+
+    WEBPAY_COMMERCE_CODE = IntegrationCommerceCodes.WEBPAY_PLUS
+    WEBPAY_API_KEY = IntegrationApiKeys.WEBPAY
 WEBPAY_TIMEOUT_SECONDS = int(os.getenv("WEBPAY_TIMEOUT_SECONDS", "20"))
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 

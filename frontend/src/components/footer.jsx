@@ -29,13 +29,13 @@ export default function Footer() {
           <h4>Código fuente</h4>
           <ul className="footer-list">
             <li>
-              <a href="https://github.com/tomiloki/Integracion" target="_blank" rel="noopener noreferrer">
+              <a href="https://github.com/tomiloki/AutoParts" target="_blank" rel="noopener noreferrer">
                 Repositorio en GitHub
               </a>
             </li>
             <li>
               <a
-                href="https://github.com/tomiloki/Integracion/blob/main/docs/CREDITOS-IMAGENES.md"
+                href="https://github.com/tomiloki/AutoParts/blob/main/docs/CREDITOS-IMAGENES.md"
                 target="_blank"
                 rel="noopener noreferrer"
               >
