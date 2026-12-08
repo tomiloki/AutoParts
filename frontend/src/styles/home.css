@@ -40,6 +40,7 @@
   max-width: 46ch;
   color: #c3c9d4;
   font-size: 0.98rem;
+  text-wrap: balance;
 }
 
 .home-banner-actions {

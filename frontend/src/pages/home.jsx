@@ -124,7 +124,7 @@ export default function Home() {
           <p className="eyebrow">Repuestos automotrices</p>
           <h1 id="home-title">Repuestos para tu auto y para tu taller</h1>
           <p>
-            Frenos, filtros, encendido, suspensión y más, de marcas como Bosch, NGK y Brembo. Paga con Webpay y sigue tu pedido desde tu cuenta.
+            Frenos, filtros, encendido y suspensión de las marcas que ya conoces.
           </p>
           <div className="home-banner-actions">
             <button type="button" className="btn-primary" onClick={() => navigate('/catalog')}>
