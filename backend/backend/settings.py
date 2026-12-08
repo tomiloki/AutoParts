@@ -155,7 +155,7 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "AutoParts API",
-    "DESCRIPTION": "API de e-commerce automotriz (B2C + B2B + Backoffice)",
+    "DESCRIPTION": "API de e-commerce automotriz (B2C + B2B + Administración)",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
 }

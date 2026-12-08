@@ -821,6 +821,26 @@ class EcommerceApiTests(APITestCase):
         response = self.client.delete(f"/api/admin/categories/{self.category.id}/")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_admin_renames_category_without_duplicating_names(self):
+        self.authenticate("admin1")
+        other = Category.objects.create(name="Embragues")
+
+        duplicate = self.client.post("/api/admin/categories/", {"name": f"  {self.category.name.upper()} "}, format="json")
+        self.assertEqual(duplicate.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(duplicate.data["name"][0], "Ya existe una categoría con ese nombre.")
+
+        clash = self.client.patch(f"/api/admin/categories/{other.id}/", {"name": self.category.name}, format="json")
+        self.assertEqual(clash.status_code, status.HTTP_400_BAD_REQUEST)
+
+        renamed = self.client.patch(f"/api/admin/categories/{other.id}/", {"name": " Embragues y cajas "}, format="json")
+        self.assertEqual(renamed.status_code, status.HTTP_200_OK)
+        other.refresh_from_db()
+        self.assertEqual(other.name, "Embragues y cajas")
+
+        # Guardar el mismo nombre no choca consigo misma.
+        same = self.client.patch(f"/api/admin/categories/{other.id}/", {"name": "Embragues y cajas"}, format="json")
+        self.assertEqual(same.status_code, status.HTTP_200_OK)
+
     def test_admin_can_update_user_activation_and_role(self):
         self.authenticate("admin1")
         response = self.client.patch(

@@ -9,8 +9,14 @@ import ProductCard from './components/productCard';
 import Cart from './pages/cart';
 import Home from './pages/home';
 import Catalog from './pages/catalog';
-import { PromoManager, UsersTable } from './pages/admin/AdminDashboardSections';
-import { INITIAL_PROMO_FORM } from './pages/admin/useAdminDashboard';
+import AdminLayout from './pages/admin/AdminLayout';
+import AdminCategories from './pages/admin/AdminCategories';
+import AdminCustomers, { DistributorRequests } from './pages/admin/AdminCustomers';
+import AdminOffers from './pages/admin/AdminOffers';
+import AdminProducts from './pages/admin/AdminProducts';
+import AdminSummary from './pages/admin/AdminSummary';
+import AdminHomePromos, { INITIAL_PROMO_FORM, PromoManager } from './pages/admin/AdminHomePromos';
+import * as adminService from './services/adminService';
 import Login from './pages/login';
 import Register from './pages/register';
 import ProductImage from './components/ProductImage';
@@ -44,6 +50,28 @@ jest.mock('./services/distributorService', () => ({
 jest.mock('./services/paymentService', () => ({
   commitWebpay: jest.fn(),
   initWebpay: jest.fn(),
+}));
+
+jest.mock('./services/adminService', () => ({
+  getAdminMetrics: jest.fn(),
+  getAdminProducts: jest.fn(),
+  getAdminOrders: jest.fn(),
+  getAdminPayments: jest.fn(),
+  getAdminUsers: jest.fn(),
+  getAdminCategories: jest.fn(),
+  getAdminHomePromos: jest.fn(),
+  createAdminProduct: jest.fn(),
+  updateAdminProduct: jest.fn(),
+  deleteAdminProduct: jest.fn(),
+  createAdminCategory: jest.fn(),
+  updateAdminCategory: jest.fn(),
+  deleteAdminCategory: jest.fn(),
+  createAdminHomePromo: jest.fn(),
+  updateAdminHomePromo: jest.fn(),
+  deleteAdminHomePromo: jest.fn(),
+  updateAdminOrderStatus: jest.fn(),
+  updateAdminPaymentStatus: jest.fn(),
+  updateAdminUser: jest.fn(),
 }));
 
 jest.mock('./services/cartService', () => ({
@@ -94,7 +122,7 @@ beforeEach(() => {
 });
 
 test('protected admin route redirects unauthenticated users to login', async () => {
-  window.history.pushState({}, 'Admin', '/admin-app');
+  window.history.pushState({}, 'Admin', '/admin');
 
   render(<App />);
 
@@ -193,31 +221,30 @@ test('customer cart total is the list price with IVA included', async () => {
   expect(screen.getByText('$3.193 CLP')).toBeInTheDocument();
 });
 
-test('users table lets the admin approve or reject distributor requests', () => {
-  const onRoleChange = jest.fn();
-  const onRejectDistributor = jest.fn();
+test('distributor requests show the company data and let the admin approve or reject', () => {
+  const onApprove = jest.fn();
+  const onReject = jest.fn();
   const users = [
-    { id: 7, username: 'taller_sur', email: 'taller@example.com', role: 'customer', distributor_requested: true, is_active: true },
+    {
+      id: 7, username: 'taller_sur', email: 'taller@example.com', role: 'customer', distributor_requested: true, is_active: true,
+      distributor_application: {
+        business_name: 'Taller Sur SpA', rut: '76123456-0', business_activity: 'Mecánica', address: 'Av. Matta 1234',
+        commune: 'Santiago', region_label: 'Región Metropolitana', phone: '+56 9 1234 5678', submitted_at: '2026-12-07T12:00:00Z',
+      },
+    },
     { id: 8, username: 'cliente', email: 'cliente@example.com', role: 'customer', distributor_requested: false, is_active: true },
   ];
 
-  render(
-    <UsersTable
-      users={users}
-      onActiveChange={jest.fn()}
-      onRoleChange={onRoleChange}
-      onRejectDistributor={onRejectDistributor}
-    />
-  );
+  render(<DistributorRequests users={users} onApprove={onApprove} onReject={onReject} />);
 
-  expect(screen.getByTestId('admin-pending-distributors')).toHaveTextContent('1 solicitud de distribuidor pendiente.');
+  expect(screen.getByTestId('distributor-company-7')).toHaveTextContent('Taller Sur SpA');
+  expect(screen.getByTestId('distributor-company-7')).toHaveTextContent('RUT 76.123.456-0');
   expect(screen.queryByTestId('approve-distributor-8')).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByTestId('approve-distributor-7'));
-  expect(onRoleChange).toHaveBeenCalledWith(7, 'distributor');
-
+  expect(onApprove).toHaveBeenCalledWith(users[0]);
   fireEvent.click(screen.getByTestId('reject-distributor-7'));
-  expect(onRejectDistributor).toHaveBeenCalledWith(7);
+  expect(onReject).toHaveBeenCalledWith(users[0]);
 });
 
 test('promo manager shows which promos reach the home page and edits them', () => {
@@ -263,7 +290,7 @@ test('promo manager shows which promos reach the home page and edits them', () =
   expect(onToggle).toHaveBeenCalledWith(promos[2]);
   fireEvent.click(within(rows[1]).getByRole('button', { name: 'Editar' }));
   expect(onEdit).toHaveBeenCalledWith(promos[1]);
-  fireEvent.click(screen.getByRole('button', { name: 'Crear promoción' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Crear tarjeta' }));
   expect(onSubmit).toHaveBeenCalled();
 });
 
@@ -446,7 +473,7 @@ test('home links each category to the filtered catalog and shows featured produc
   expect(screen.getByTestId('home-distributor-cta')).toBeInTheDocument();
 });
 
-test('home promos come from the backoffice with the live product price', async () => {
+test('home promos come from the admin panel with the live product price', async () => {
   const kit = {
     ...sampleProduct,
     id: 11,
@@ -552,4 +579,115 @@ test('navbar hides the navigation row when scrolling down and shows it when scro
   await waitFor(() => expect(nav).not.toHaveClass('is-hidden'));
 
   Object.defineProperty(window, 'scrollY', { value: 0, configurable: true, writable: true });
+});
+
+const adminProducts = [
+  { ...sampleProduct, id: 1, name: 'Filtro de aceite Bosch', sku: 'AP-1', brand: 'Bosch', internal_code: 'F1', price: '8000.00', sale_price: null, quantity: 3 },
+  { ...sampleProduct, id: 2, name: 'Pastillas de freno', sku: 'AP-2', brand: 'TRW', internal_code: 'P2', category: { id: 2, name: 'Frenos' }, price: '20000.00', sale_price: '15000.00', quantity: 30 },
+  { ...sampleProduct, id: 3, name: 'Bujía NGK', sku: 'AP-3', brand: 'NGK', internal_code: 'B3', price: '2500.00', sale_price: null, quantity: 0 },
+];
+
+function mockAdminData({ users = [] } = {}) {
+  adminService.getAdminMetrics.mockResolvedValue({
+    orders_total: 4, orders_pending: 1, orders_completed: 2, users_total: 3, products_total: 3, stock_critical: 2, revenue_paid: 45000,
+  });
+  adminService.getAdminProducts.mockResolvedValue(adminProducts);
+  adminService.getAdminOrders.mockResolvedValue([{ id: 9, status: 'pendiente', total: '8000.00', user: { username: 'cliente' } }]);
+  adminService.getAdminPayments.mockResolvedValue([]);
+  adminService.getAdminUsers.mockResolvedValue(users);
+  adminService.getAdminCategories.mockResolvedValue([{ id: 1, name: 'Filtros' }, { id: 2, name: 'Frenos' }, { id: 4, name: 'Embragues' }]);
+  adminService.getAdminHomePromos.mockResolvedValue([]);
+}
+
+function renderAdmin(route) {
+  return render(
+    <MemoryRouter initialEntries={[route]}>
+      <Routes>
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminSummary />} />
+          <Route path="productos" element={<AdminProducts />} />
+          <Route path="categorias" element={<AdminCategories />} />
+          <Route path="ofertas" element={<AdminOffers />} />
+          <Route path="portada" element={<AdminHomePromos />} />
+          <Route path="clientes" element={<AdminCustomers />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>
+  );
+}
+
+test('admin summary lists what needs attention and the sidebar marks the section', async () => {
+  mockAdminData({ users: [{ id: 7, username: 'taller', email: 't@example.com', role: 'customer', distributor_requested: true, is_active: true }] });
+
+  renderAdmin('/admin');
+
+  const tasks = await screen.findByTestId('admin-tasks');
+  expect(within(tasks).getByRole('link', { name: '1 solicitud de distribuidor por revisar' })).toHaveAttribute('href', '/admin/clientes');
+  expect(within(tasks).getByRole('link', { name: '2 productos con 5 unidades o menos' })).toHaveAttribute('href', '/admin/productos?stock=bajo');
+  expect(within(tasks).getByRole('link', { name: '1 pedido esperando pago' })).toBeInTheDocument();
+
+  const sidebar = screen.getByRole('navigation', { name: 'Secciones de administración' });
+  expect(within(sidebar).getByRole('link', { name: /Resumen/ })).toHaveClass('is-active');
+  expect(within(sidebar).getByRole('link', { name: /Clientes/ })).toHaveTextContent('1');
+});
+
+test('admin products filters by search, stock and offers', async () => {
+  mockAdminData();
+
+  renderAdmin('/admin/productos?stock=bajo');
+
+  expect(await screen.findByTestId('admin-product-1')).toBeInTheDocument();
+  expect(screen.getByTestId('admin-product-3')).toBeInTheDocument();
+  expect(screen.queryByTestId('admin-product-2')).not.toBeInTheDocument();
+  expect(screen.getByText('2 de 3 productos')).toBeInTheDocument();
+
+  fireEvent.change(screen.getByRole('combobox', { name: /^Stock/ }), { target: { value: '' } });
+  fireEvent.change(screen.getByRole('searchbox', { name: /^Buscar productos/ }), { target: { value: 'bujia' } });
+  expect(screen.getByTestId('admin-product-3')).toBeInTheDocument();
+  expect(screen.queryByTestId('admin-product-1')).not.toBeInTheDocument();
+
+  fireEvent.change(screen.getByRole('searchbox', { name: /^Buscar productos/ }), { target: { value: '' } });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Solo en oferta' }));
+  expect(screen.getByTestId('admin-product-2')).toBeInTheDocument();
+  expect(screen.queryByTestId('admin-product-1')).not.toBeInTheDocument();
+});
+
+test('admin offers creates an offer and shows the API validation error', async () => {
+  mockAdminData();
+  adminService.updateAdminProduct.mockRejectedValueOnce({
+    response: { data: { sale_price: ['El precio de oferta debe ser menor que el precio normal.'] } },
+  });
+
+  renderAdmin('/admin/ofertas');
+
+  expect(await screen.findByTestId('admin-offer-2')).toHaveTextContent('-25%');
+
+  const form = screen.getByTestId('admin-offer-form');
+  fireEvent.change(within(form).getByRole('combobox', { name: /^Producto/ }), { target: { value: '1' } });
+  fireEvent.change(within(form).getByRole('spinbutton', { name: /Precio de oferta/ }), { target: { value: '9000' } });
+  fireEvent.click(within(form).getByRole('button', { name: 'Crear oferta' }));
+
+  expect(await within(form).findByRole('alert')).toHaveTextContent('El precio de oferta debe ser menor que el precio normal.');
+  expect(adminService.updateAdminProduct).toHaveBeenCalledWith(1, { sale_price: 9000 });
+
+  adminService.updateAdminProduct.mockResolvedValueOnce({});
+  fireEvent.click(within(screen.getByTestId('admin-offer-2')).getByRole('button', { name: 'Quitar oferta' }));
+  await waitFor(() => expect(adminService.updateAdminProduct).toHaveBeenLastCalledWith(2, { sale_price: null }));
+});
+
+test('admin categories renames a category and blocks deleting one with products', async () => {
+  mockAdminData();
+  adminService.updateAdminCategory.mockResolvedValue({});
+
+  renderAdmin('/admin/categorias');
+
+  const filtros = await screen.findByTestId('admin-category-1');
+  expect(within(filtros).getByRole('button', { name: 'Eliminar' })).toBeDisabled();
+  expect(within(screen.getByTestId('admin-category-4')).getByRole('button', { name: 'Eliminar' })).toBeEnabled();
+
+  fireEvent.click(within(filtros).getByRole('button', { name: 'Renombrar' }));
+  fireEvent.change(within(filtros).getByRole('textbox', { name: 'Nuevo nombre para Filtros' }), { target: { value: 'Filtros y aceites' } });
+  fireEvent.click(within(filtros).getByRole('button', { name: 'Guardar' }));
+
+  await waitFor(() => expect(adminService.updateAdminCategory).toHaveBeenCalledWith(1, { name: 'Filtros y aceites' }));
 });

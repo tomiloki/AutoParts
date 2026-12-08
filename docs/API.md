@@ -88,7 +88,7 @@ Notas:
 - `GET/POST/PATCH/DELETE /api/admin/products/`
   - `DELETE` responde `400` si el producto tiene pedidos asociados (se conserva el historial de ventas); para retirarlo del catálogo se deja su stock en 0.
   - `author` es de solo lectura: el backend guarda el usuario administrador que creó el producto.
-- `GET/POST/DELETE /api/admin/categories/`
+- `GET/POST /api/admin/categories/`, `PATCH/DELETE /api/admin/categories/{id}/`: el nombre no se puede repetir (sin distinguir mayúsculas) y solo se eliminan categorías sin productos
 - `GET/PATCH /api/admin/orders/`
 - `GET/PATCH /api/admin/payments/`
 - `GET/PATCH /api/admin/users/`

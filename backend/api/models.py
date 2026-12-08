@@ -97,7 +97,7 @@ class Product(models.Model):
 
 
 class HomePromo(models.Model):
-    """Tarjeta promocional bajo el banner de la portada, editable desde el backoffice."""
+    """Tarjeta promocional bajo el banner de la portada, editable desde Administración > Portada."""
 
     KIND_OFFER = "oferta"
     KIND_BRAND = "marca"

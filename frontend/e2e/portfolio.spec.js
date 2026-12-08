@@ -102,7 +102,7 @@ test('product add updates navbar badge and confirms on the button', async ({ pag
 });
 
 test('admin route is protected for unauthenticated users', async ({ page }) => {
-  await page.goto('/admin-app');
+  await page.goto('/admin');
   await expect(page).toHaveURL(/\/login/);
   await expect(page.getByTestId('login-form')).toBeVisible();
 });

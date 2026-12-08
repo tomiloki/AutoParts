@@ -1,0 +1,574 @@
+/* Administración: menú lateral + contenido de cada sección. */
+.admin-shell {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+  padding-block: var(--space-5) var(--space-7);
+}
+
+.admin-sidebar {
+  position: sticky;
+  top: calc(var(--header-offset, 72px) + var(--space-4));
+  transition: top 0.25s ease;
+}
+
+.admin-sidebar-title {
+  margin: 0 0 var(--space-3);
+  padding-inline: var(--space-3);
+  color: var(--text-3);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.admin-sidebar ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-nav-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0.55rem var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--text-2);
+  font-size: 0.92rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.admin-nav-link:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.admin-nav-link.is-active {
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.admin-nav-badge,
+.admin-count-pill {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.4rem;
+  height: 1.4rem;
+  padding: 0 0.35rem;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-nav-badge {
+  margin-left: auto;
+}
+
+.admin-count-pill {
+  margin-left: var(--space-2);
+  vertical-align: 0.15em;
+}
+
+.admin-main {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+
+.admin-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+}
+
+.admin-page-header h1 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.admin-page-header p {
+  max-width: 68ch;
+  margin: 0.35rem 0 0;
+  color: var(--text-2);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.admin-page-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.admin-btn-icon {
+  gap: 0.4rem;
+}
+
+.admin-card {
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.admin-card h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.admin-card h2 + * {
+  margin-top: var(--space-3);
+}
+
+.admin-empty {
+  margin: var(--space-2) 0 0;
+  color: var(--text-3);
+  font-size: 0.9rem;
+}
+
+/* Resumen */
+.admin-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-4);
+}
+
+.admin-metric {
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.admin-metric p {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 0.82rem;
+}
+
+.admin-metric strong {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--text);
+  font-size: 1.45rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-tasks {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-tasks a {
+  display: block;
+  padding: 0.65rem var(--space-3);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--warning);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  font-size: 0.92rem;
+  text-decoration: none;
+}
+
+.admin-tasks a:hover {
+  background: var(--surface-muted);
+}
+
+/* Filtros */
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.admin-search {
+  position: relative;
+  flex: 1 1 260px;
+  color: var(--text-3);
+}
+
+.admin-search svg {
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.admin-search input {
+  width: 100%;
+  padding-left: 2.2rem;
+}
+
+.admin-filter select {
+  min-width: 190px;
+}
+
+.admin-count {
+  margin: var(--space-3) 0 0;
+  color: var(--text-3);
+  font-size: 0.84rem;
+}
+
+/* Tablas */
+.table-wrap {
+  margin-top: var(--space-3);
+  position: relative;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.admin-card > .table-wrap:first-child {
+  margin-top: 0;
+}
+
+.table-wrap table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+}
+
+.table-wrap th,
+.table-wrap td {
+  padding: 0.6rem var(--space-3);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-2);
+  font-size: 0.88rem;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table-wrap tr:last-child td {
+  border-bottom: 0;
+}
+
+.table-wrap th {
+  background: var(--surface-muted);
+  color: var(--text-3);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.table-wrap .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-wrap td select {
+  width: auto;
+  min-width: 150px;
+  height: 34px;
+}
+
+.admin-cell-title {
+  display: block;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.admin-cell-meta {
+  display: block;
+  margin-top: 0.1rem;
+  color: var(--text-3);
+  font-size: 0.8rem;
+}
+
+.admin-price-old {
+  display: block;
+  color: var(--text-3);
+  font-size: 0.8rem;
+  text-decoration: line-through;
+}
+
+.admin-sale-price {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.admin-discount {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.admin-stock.is-low {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.admin-stock.is-out {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.table-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+}
+
+.btn-mini {
+  height: 30px;
+  padding: 0 0.65rem;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+/* Formularios */
+.admin-form {
+  display: grid;
+  gap: var(--space-3) var(--space-4);
+}
+
+.grid-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-offer-form {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+.admin-field {
+  display: grid;
+  align-content: start;
+  gap: 0.3rem;
+  color: var(--text-2);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.admin-field-wide {
+  grid-column: 1 / -1;
+}
+
+.admin-field-hint {
+  color: var(--text-3);
+  font-weight: 400;
+}
+
+.admin-field-error {
+  color: var(--danger);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.admin-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+
+.admin-check input {
+  width: auto;
+}
+
+.admin-form-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.88rem;
+}
+
+.form-actions-row {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.admin-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.admin-inline-form input {
+  flex: 1 1 220px;
+  max-width: 360px;
+}
+
+.admin-inline-form.is-compact {
+  justify-content: flex-end;
+}
+
+.admin-inline-form.is-compact input {
+  flex: 0 1 120px;
+  height: 32px;
+}
+
+.admin-inline-form .admin-field-error {
+  flex-basis: 100%;
+}
+
+.admin-inline-form.is-compact .admin-field-error {
+  text-align: right;
+}
+
+/* Solicitudes de distribuidor */
+.admin-requests {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-request {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+}
+
+.admin-request-body {
+  flex: 1 1 360px;
+}
+
+.admin-request-company {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem var(--space-3);
+  align-items: baseline;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 0.88rem;
+}
+
+.admin-request-company strong {
+  color: var(--text);
+  font-size: 0.98rem;
+}
+
+.admin-request-data {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-2) 0;
+}
+
+.admin-request-data dt {
+  color: var(--text-3);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.admin-request-data dd {
+  margin: 0.1rem 0 0;
+  color: var(--text);
+  font-size: 0.88rem;
+}
+
+.admin-skeleton {
+  height: 150px;
+  border-radius: var(--radius-lg);
+}
+
+@media (max-width: 960px) {
+  .admin-shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    padding-top: var(--space-4);
+  }
+
+  /* En pantallas angostas el menú pasa a ser una fila desplazable. */
+  .admin-sidebar {
+    position: relative;
+    top: auto;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .admin-sidebar-title {
+    display: none;
+  }
+
+  .admin-sidebar ul {
+    display: flex;
+    gap: var(--space-1);
+    width: max-content;
+    padding-inline: var(--space-2);
+  }
+
+  .admin-nav-link {
+    padding: 0.45rem var(--space-3);
+    white-space: nowrap;
+  }
+
+  .admin-nav-badge {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .grid-form,
+  .admin-offer-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-page-header h1 {
+    font-size: 1.35rem;
+  }
+
+  .admin-card {
+    padding: var(--space-4);
+  }
+
+  .admin-filter,
+  .admin-filter select {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-sidebar {
+    transition: none;
+  }
+}
+
+.admin-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  color: var(--text-2);
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tablas cortas (pocas columnas) que caben en el teléfono sin desplazarse. */
+.table-wrap table.is-narrow {
+  min-width: 0;
+}

@@ -69,7 +69,7 @@ def expire_stale_orders(now=None) -> int:
     """Cancela pedidos sin pagar mas antiguos que ORDER_EXPIRATION_MINUTES. Devuelve cuantos cancelo.
 
     El stock no se reserva al crear el pedido, asi que expirar no libera unidades: solo evita que
-    pedidos abandonados queden abiertos para siempre en el backoffice y en el perfil del cliente.
+    pedidos abandonados queden abiertos para siempre en el panel de administración y en el perfil del cliente.
     """
     from .models import Order, Payment
 
