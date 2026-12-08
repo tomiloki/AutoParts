@@ -27,26 +27,11 @@
   align-items: start;
 }
 
-/* Aviso para cuentas con precio mayorista */
-.b2b-notice {
-  margin-bottom: var(--space-4);
-  padding: 0.7rem var(--space-4);
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text-2);
-  font-size: 0.9rem;
-}
-
-.b2b-notice strong {
-  color: var(--text);
-}
-
 /* Sidebar */
 .catalog-sidebar {
   position: sticky;
-  top: 128px;
+  top: calc(var(--header-offset, 113px) + var(--space-4));
+  transition: top 0.2s ease;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);

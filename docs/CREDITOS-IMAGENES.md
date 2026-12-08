@@ -22,3 +22,21 @@ Todas fueron recortadas a 4:3 y reducidas a 800×600 px. Las que tienen licencia
 | `pastillas-de-freno.jpg` (Pastillas de freno) | [Worn metallic disc brake pads.jpg](https://commons.wikimedia.org/wiki/File:Worn_metallic_disc_brake_pads.jpg) | Troy Sankey | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | `rotulas.jpg` (Rótulas) | [2000s rod end bearing M80 or MB0 111 gr.jpg](https://commons.wikimedia.org/wiki/File:2000s_rod_end_bearing_M80_or_MB0_111_gr.jpg) | R. Henrik Nilsson | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `sensores-y-fusibles.jpg` (Sensores y fusibles) | [Fuse255.jpg](https://commons.wikimedia.org/wiki/File:Fuse255.jpg) | Illusive255 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+
+## Logos de marcas
+
+Los logos de `frontend/public/marcas/` vienen de Wikimedia Commons y están marcados como dominio público (logotipos de texto o formas simples). Se usan sin modificar, solo para identificar las marcas que vende la tienda; siguen siendo marcas registradas de sus dueños. Monroe no tiene un logo libre en Commons, así que la portada muestra su nombre.
+
+| Archivo | Marca | Original | Licencia |
+| --- | --- | --- | --- |
+| `acdelco.svg` | ACDelco | [ACDelco logo.svg](https://commons.wikimedia.org/wiki/File:ACDelco_logo.svg) | Dominio público |
+| `bosch.svg` | Bosch | [Bosch-logo.svg](https://commons.wikimedia.org/wiki/File:Bosch-logo.svg) | Dominio público |
+| `brembo.svg` | Brembo | [Brembo logo (2022).svg](https://commons.wikimedia.org/wiki/File:Brembo_logo_(2022).svg) | Dominio público |
+| `denso.svg` | Denso | [Denso logo.svg](https://commons.wikimedia.org/wiki/File:Denso_logo.svg) | Dominio público |
+| `hella.svg` | Hella | [Forvia Hella Logo 2022.svg](https://commons.wikimedia.org/wiki/File:Forvia_Hella_Logo_2022.svg) | Dominio público |
+| `mann.svg` | Mann (MANN+HUMMEL) | [MANN+HUMMEL Logo.svg](https://commons.wikimedia.org/wiki/File:MANN%2BHUMMEL_Logo.svg) | Dominio público |
+| `ngk.svg` | NGK | [NGK Corporation logo.svg](https://commons.wikimedia.org/wiki/File:NGK_Corporation_logo.svg) | Dominio público |
+| `philips.svg` | Philips | [Philips logo new.svg](https://commons.wikimedia.org/wiki/File:Philips_logo_new.svg) | Dominio público |
+| `trw.svg` | TRW | [TRW logo.svg](https://commons.wikimedia.org/wiki/File:TRW_logo.svg) | Dominio público |
+| `valeo.svg` | Valeo | [Valeo Logo.svg](https://commons.wikimedia.org/wiki/File:Valeo_Logo.svg) | Dominio público |
+| `varta.svg` | Varta | [Varta-logo-2021.svg](https://commons.wikimedia.org/wiki/File:Varta-logo-2021.svg) | Dominio público |

@@ -113,7 +113,13 @@ export default function ProductDetail() {
           </dl>
 
           <div className="buy-box">
-            <p className="price">${price}</p>
+            {product.on_sale && (
+              <p className="price-before">
+                <s>${Math.round(product.regular_price).toLocaleString('es-CL')}</s>
+                <span className="price-discount">-{product.discount_percent}%</span>
+              </p>
+            )}
+            <p className={`price${product.on_sale ? ' sale' : ''}`}>${price}</p>
             <p className="price-tag">
               {product.is_b2b_price ? 'Precio mayorista neto, más IVA' : 'IVA incluido'}
             </p>

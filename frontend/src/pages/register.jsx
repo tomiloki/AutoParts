@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/authContext';
 import { Eye, EyeOff } from 'lucide-react';
+import CompanyFields, { EMPTY_COMPANY, companyErrorsFrom, missingCompanyFields } from '../components/CompanyFields';
 import '../styles/auth.css';
+import '../styles/distributors.css';
 
 export default function Register() {
   const { register } = useAuth();
@@ -17,6 +19,8 @@ export default function Register() {
     role: searchParams.get('tipo') === 'distribuidor' ? 'distributor' : 'customer',
   });
   const [errors, setErrors] = useState({});
+  const [company, setCompany] = useState(EMPTY_COMPANY);
+  const [companyErrors, setCompanyErrors] = useState({});
   const [generalError, setGeneralError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -25,6 +29,12 @@ export default function Register() {
   const handleChange = e => {
     setForm({ ...form, [e.target.name]: e.target.value });
     setErrors({ ...errors, [e.target.name]: '' });
+    setGeneralError('');
+  };
+
+  const handleCompanyChange = (name, value) => {
+    setCompany((prev) => ({ ...prev, [name]: value }));
+    setCompanyErrors((prev) => ({ ...prev, [name]: '' }));
     setGeneralError('');
   };
 
@@ -58,8 +68,10 @@ export default function Register() {
   const handleSubmit = async e => {
     e.preventDefault();
     const clientErrors = validateBeforeSubmit();
-    if (Object.keys(clientErrors).length) {
+    const missingCompany = form.role === 'distributor' ? missingCompanyFields(company) : {};
+    if (Object.keys(clientErrors).length || Object.keys(missingCompany).length) {
       setErrors(clientErrors);
+      setCompanyErrors(missingCompany);
       return;
     }
     setLoading(true);
@@ -71,15 +83,25 @@ export default function Register() {
         email: form.email,
         password: form.password,
         role: form.role,
+        ...(form.role === 'distributor' ? { company } : {}),
       });
       if (result.success) {
         const message = form.role === 'distributor'
-          ? 'Cuenta creada. Tu solicitud de distribuidor quedó pendiente de aprobación; mientras tanto puedes comprar como cliente.'
+          ? 'Cuenta creada y solicitud de distribuidor enviada. La revisaremos dentro de 1 a 2 días hábiles; mientras tanto puedes comprar como cliente.'
           : 'Cuenta creada. Ya puedes iniciar sesión.';
         navigate('/login', { state: { message } });
       } else {
-        setErrors(result.errors || {});
-        setGeneralError(result.error || 'Error al registrarse.');
+        const { company: companyApiErrors, ...fieldErrors } = result.errors || {};
+        setErrors(fieldErrors);
+        if (companyApiErrors && !Array.isArray(companyApiErrors)) {
+          setCompanyErrors(companyErrorsFrom(companyApiErrors));
+        }
+        setGeneralError(
+          (Array.isArray(companyApiErrors) && companyApiErrors[0])
+            || (companyApiErrors ? 'Revisa los datos de la empresa.' : '')
+            || result.error
+            || 'Error al registrarse.',
+        );
       }
     } catch {
       setGeneralError('No se pudo conectar con el servidor.');
@@ -90,7 +112,7 @@ export default function Register() {
 
   return (
     <main className="auth-page">
-      <div className="auth-card auth-card--wide">
+      <div className={`auth-card auth-card--wide${form.role === 'distributor' ? ' auth-card--company' : ''}`}>
         <h1>Crear cuenta</h1>
         {generalError && <div className="alert error">{generalError}</div>}
 
@@ -201,11 +223,24 @@ export default function Register() {
             </select>
             {form.role === 'distributor' && (
               <p className="field-hint" data-testid="register-distributor-hint">
-                Un administrador revisará tu solicitud antes de habilitar el canal y los precios mayoristas.
+                Revisaremos los datos de tu empresa antes de habilitar los precios mayoristas.
               </p>
             )}
             {errors.role && <div className="alert error">{errors.role}</div>}
           </div>
+
+          {form.role === 'distributor' && (
+            <fieldset className="register-company" data-testid="register-company">
+              <legend>Datos de la empresa</legend>
+              <CompanyFields
+                values={company}
+                errors={companyErrors}
+                onChange={handleCompanyChange}
+                disabled={loading}
+                idPrefix="register-company"
+              />
+            </fieldset>
+          )}
 
           <button className="form-submit" type="submit" disabled={loading} data-testid="register-submit">
             {loading ? 'Registrando...' : 'Registrar'}

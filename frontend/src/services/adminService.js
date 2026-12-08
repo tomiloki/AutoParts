@@ -66,3 +66,22 @@ export const updateAdminUser = async (id, payload) => {
   return response.data;
 };
 
+
+export const getAdminHomePromos = async () => {
+  const response = await api.get("/admin/home-promos/");
+  return response.data;
+};
+
+export const createAdminHomePromo = async (payload) => {
+  const response = await api.post("/admin/home-promos/", payload);
+  return response.data;
+};
+
+export const updateAdminHomePromo = async (id, payload) => {
+  const response = await api.patch(`/admin/home-promos/${id}/`, payload);
+  return response.data;
+};
+
+export const deleteAdminHomePromo = async (id) => {
+  await api.delete(`/admin/home-promos/${id}/`);
+};

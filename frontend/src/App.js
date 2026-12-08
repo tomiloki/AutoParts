@@ -13,6 +13,7 @@ import AdminDashboard from "./pages/adminDashboard";
 import Cart from "./pages/cart";
 import Catalog from "./pages/catalog";
 import Contact from "./pages/contact";
+import Distributors from "./pages/distributors";
 import Home from "./pages/home";
 import Login from "./pages/login";
 import OrderSummary from "./pages/orderSummary";
@@ -86,6 +87,7 @@ export default function App() {
             <Route path="/checkout/success" element={<CheckoutSuccess />} />
             <Route path="/about" element={<About />} />
             <Route path="/contact" element={<Contact />} />
+            <Route path="/distribuidores" element={<Distributors />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="*" element={<Navigate to="/" replace />} />

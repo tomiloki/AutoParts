@@ -17,8 +17,29 @@ from requests.exceptions import RequestException
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import CartItem, Category, Order, OrderItem, Payment, Product, User
+from .models import (
+    CartItem,
+    Category,
+    DistributorApplication,
+    HomePromo,
+    Order,
+    OrderItem,
+    Payment,
+    Product,
+    User,
+)
 from .services import compute_total_with_tax, expire_stale_orders
+
+
+COMPANY = {
+    "business_name": "Repuestos del Sur SpA",
+    "rut": "76.123.456-0",
+    "business_activity": "Venta de repuestos automotrices",
+    "address": "Av. Matta 1234",
+    "commune": "Santiago",
+    "region": "metropolitana",
+    "phone": "+56 9 1234 5678",
+}
 
 
 @override_settings(WEBPAY_COMMERCE_CODE="test-commerce", WEBPAY_API_KEY="test-key")
@@ -222,6 +243,116 @@ class EcommerceApiTests(APITestCase):
             self.assertEqual(items[0]["subtotal"], expected)
             self.assertEqual(items[0]["product"]["effective_price"], expected / 2)
 
+    @override_settings(B2B_DISCOUNT_PERCENT=12)
+    def test_sale_price_is_exposed_and_charged(self):
+        self.product.sale_price = Decimal("8000")
+        self.product.save()
+
+        detail = self.client.get(f"/api/products/{self.product.id}/")
+        self.assertEqual(detail.data["effective_price"], 8000.0)
+        self.assertEqual(detail.data["regular_price"], 10000.0)
+        self.assertTrue(detail.data["on_sale"])
+        self.assertEqual(detail.data["discount_percent"], 20)
+
+        response = self._order_for("customer1")
+        self.assertEqual(response.data["items"][0]["price"], 8000.0)
+
+        # El distribuidor parte del precio de oferta: 8.000 / 1,19 * 0,88 = 5.916 neto.
+        self.client.credentials()
+        response = self._order_for("dist1")
+        self.assertEqual(response.data["items"][0]["price"], 5916.0)
+
+    def test_products_can_be_filtered_by_offer(self):
+        Product.objects.create(
+            sku="SKU-OFF",
+            brand="ACME",
+            internal_code="IC-OFF",
+            name="Pastillas en oferta",
+            category=self.category,
+            price=Decimal("20000"),
+            sale_price=Decimal("15000"),
+            quantity=5,
+        )
+        response = self.client.get("/api/products/", {"on_sale": "1"})
+        results = response.data["results"] if isinstance(response.data, dict) else response.data
+        self.assertEqual([item["sku"] for item in results], ["SKU-OFF"])
+        self.assertEqual(results[0]["discount_percent"], 25)
+
+    def test_admin_sale_price_must_be_below_price(self):
+        self.authenticate("admin1")
+        url = f"/api/admin/products/{self.product.id}/"
+        rejected = self.client.patch(url, {"sale_price": "10000"}, format="json")
+        self.assertEqual(rejected.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("sale_price", rejected.data)
+
+        accepted = self.client.patch(url, {"sale_price": "9000"}, format="json")
+        self.assertEqual(accepted.status_code, status.HTTP_200_OK)
+        cleared = self.client.patch(url, {"sale_price": None}, format="json")
+        self.assertEqual(cleared.status_code, status.HTTP_200_OK)
+        self.product.refresh_from_db()
+        self.assertIsNone(self.product.sale_price)
+
+    def test_home_promos_lists_active_promos_in_order_with_product_price(self):
+        self.product.sale_price = Decimal("8000")
+        self.product.save()
+        HomePromo.objects.create(kind="marca", title="Todo ACME", link="/catalog?q=ACME", position=2)
+        HomePromo.objects.create(kind="oferta", title="Disco en oferta", product=self.product, position=1)
+        HomePromo.objects.create(kind="novedad", title="Oculta", link="/catalog", position=0, is_active=False)
+
+        response = self.client.get("/api/home-promos/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual([promo["title"] for promo in response.data], ["Disco en oferta", "Todo ACME"])
+        offer = response.data[0]
+        self.assertEqual(offer["kind_label"], "Oferta")
+        self.assertEqual(offer["product"]["effective_price"], 8000.0)
+        self.assertEqual(offer["product"]["regular_price"], 10000.0)
+        self.assertNotIn("internal_code", offer["product"])
+        self.assertIsNone(response.data[1]["product"])
+
+    def test_admin_home_promos_require_admin_and_a_valid_target(self):
+        url = "/api/admin/home-promos/"
+        self.authenticate("customer1")
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.credentials()
+        self.authenticate("admin1")
+        no_target = self.client.post(url, {"kind": "marca", "title": "Sin destino"}, format="json")
+        self.assertEqual(no_target.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("link", no_target.data)
+
+        external = self.client.post(
+            url, {"kind": "marca", "title": "Externa", "link": "https://example.com"}, format="json"
+        )
+        self.assertEqual(external.status_code, status.HTTP_400_BAD_REQUEST)
+
+        bad_image = self.client.post(
+            url,
+            {"kind": "marca", "title": "Foto rara", "link": "/catalog", "image": "/media/x.png"},
+            format="json",
+        )
+        self.assertEqual(bad_image.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("image", bad_image.data)
+
+        created = self.client.post(
+            url,
+            {
+                "kind": "oferta",
+                "title": "Disco en oferta",
+                "product_id": self.product.id,
+                "image": "/categorias/discos-de-freno.jpg",
+                "position": 1,
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(created.data["product"]["sku"], "SKU-001")
+
+        promo_url = f"{url}{created.data['id']}/"
+        toggled = self.client.patch(promo_url, {"is_active": False}, format="json")
+        self.assertEqual(toggled.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.get("/api/home-promos/").data, [])
+        self.assertEqual(self.client.delete(promo_url).status_code, status.HTTP_204_NO_CONTENT)
+
     def test_register_as_distributor_creates_pending_request(self):
         response = self.client.post(
             "/api/register/",
@@ -230,10 +361,14 @@ class EcommerceApiTests(APITestCase):
                 "email": "nuevo-dist@example.com",
                 "password": self.password,
                 "role": "distributor",
+                "company": COMPANY,
             },
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        application = DistributorApplication.objects.get(user__username="nuevo-dist")
+        self.assertEqual(application.rut, "76123456-0")
+        self.assertEqual(application.business_name, "Repuestos del Sur SpA")
         self.assertEqual(response.data["role"], "customer")
         self.assertTrue(response.data["distributor_requested"])
 
@@ -244,6 +379,64 @@ class EcommerceApiTests(APITestCase):
         self.authenticate("nuevo-dist")
         b2b = self.client.get("/api/products/?channel=b2b")
         self.assertEqual(b2b.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_register_as_distributor_requires_valid_company_data(self):
+        base = {"email": "x@example.com", "password": self.password, "role": "distributor"}
+        missing = self.client.post("/api/register/", {**base, "username": "sin-empresa"}, format="json")
+        self.assertEqual(missing.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("company", missing.data)
+
+        bad_rut = self.client.post(
+            "/api/register/",
+            {**base, "username": "rut-malo", "company": {**COMPANY, "rut": "76.123.456-7"}},
+            format="json",
+        )
+        self.assertEqual(bad_rut.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("rut", bad_rut.data["company"])
+        self.assertFalse(User.objects.filter(username__in=["sin-empresa", "rut-malo"]).exists())
+
+    def test_customer_requests_distributor_account_from_their_profile(self):
+        url = "/api/distributor-application/"
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_401_UNAUTHORIZED)
+
+        self.authenticate("customer1")
+        self.assertEqual(self.client.get(url).data, {"status": "none", "application": None})
+
+        invalid = self.client.post(url, {**COMPANY, "phone": "123"}, format="json")
+        self.assertEqual(invalid.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("phone", invalid.data)
+
+        created = self.client.post(url, COMPANY, format="json")
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(created.data["status"], "pending")
+        self.assertEqual(created.data["application"]["region_label"], "Metropolitana de Santiago")
+        self.customer.refresh_from_db()
+        self.assertTrue(self.customer.distributor_requested)
+
+        again = self.client.post(url, COMPANY, format="json")
+        self.assertEqual(again.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # El admin ve los datos de la empresa y rechaza; el cliente puede corregir y reenviar.
+        self.client.credentials()
+        self.authenticate("admin1")
+        users = self.client.get("/api/admin/users/")
+        rows = users.data["results"] if isinstance(users.data, dict) else users.data
+        row = next(item for item in rows if item["username"] == "customer1")
+        self.assertEqual(row["distributor_application"]["rut"], "76123456-0")
+        self.client.patch(f"/api/admin/users/{self.customer.id}/", {"distributor_requested": False}, format="json")
+
+        self.client.credentials()
+        self.authenticate("customer1")
+        self.assertEqual(self.client.get(url).data["status"], "rejected")
+        resent = self.client.post(url, {**COMPANY, "business_name": "Repuestos del Sur Ltda."}, format="json")
+        self.assertEqual(resent.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(DistributorApplication.objects.get(user=self.customer).business_name, "Repuestos del Sur Ltda.")
+
+    def test_distributor_cannot_request_again(self):
+        self.authenticate("dist1")
+        url = "/api/distributor-application/"
+        self.assertEqual(self.client.get(url).data["status"], "approved")
+        self.assertEqual(self.client.post(url, COMPANY, format="json").status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_admin_approves_distributor_request(self):
         self.customer.distributor_requested = True

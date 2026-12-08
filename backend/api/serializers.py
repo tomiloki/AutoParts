@@ -3,7 +3,22 @@ from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from .models import CartItem, Category, Order, OrderItem, Payment, Product, User
+import re
+
+from django.core.exceptions import ValidationError as DjangoValidationError
+
+from .models import (
+    CartItem,
+    Category,
+    DistributorApplication,
+    HomePromo,
+    Order,
+    OrderItem,
+    Payment,
+    Product,
+    User,
+)
+from .validators import validate_phone, validate_rut
 from .services import (
     compute_b2b_price,
     compute_order_amounts,
@@ -22,7 +37,10 @@ class CategorySerializer(serializers.ModelSerializer):
 class ProductSerializer(serializers.ModelSerializer):
     category = CategorySerializer(read_only=True)
     effective_price = serializers.SerializerMethodField()
+    regular_price = serializers.SerializerMethodField()
     is_b2b_price = serializers.SerializerMethodField()
+    on_sale = serializers.BooleanField(read_only=True)
+    discount_percent = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = Product
@@ -33,7 +51,11 @@ class ProductSerializer(serializers.ModelSerializer):
             "name",
             "category",
             "price",
+            "sale_price",
             "effective_price",
+            "regular_price",
+            "on_sale",
+            "discount_percent",
             "is_b2b_price",
             "created_at",
             "quantity",
@@ -49,10 +71,17 @@ class ProductSerializer(serializers.ModelSerializer):
             return True
         return has_b2b_pricing(getattr(request, "user", None))
 
-    def get_effective_price(self, obj):
+    def _channel_price(self, amount):
         if self._is_b2b_channel():
-            return float(compute_b2b_price(obj.price, settings.B2B_DISCOUNT_PERCENT))
-        return float(obj.price)
+            return float(compute_b2b_price(amount, settings.B2B_DISCOUNT_PERCENT))
+        return float(amount)
+
+    def get_effective_price(self, obj):
+        return self._channel_price(obj.current_price)
+
+    def get_regular_price(self, obj):
+        """Precio del mismo canal sin la oferta, para mostrarlo tachado."""
+        return self._channel_price(obj.price)
 
     def get_is_b2b_price(self, obj):
         return self._is_b2b_channel()
@@ -76,6 +105,7 @@ class ProductAdminSerializer(serializers.ModelSerializer):
             "category",
             "category_id",
             "price",
+            "sale_price",
             "quantity",
             "image",
             "description",
@@ -83,6 +113,54 @@ class ProductAdminSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = ["id", "created_at", "category", "author"]
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        price = attrs.get("price", getattr(self.instance, "price", None))
+        sale_price = attrs.get("sale_price", getattr(self.instance, "sale_price", None))
+        if sale_price is not None and price is not None and sale_price >= price:
+            raise serializers.ValidationError(
+                {"sale_price": "El precio de oferta debe ser menor que el precio normal."}
+            )
+        return attrs
+
+
+class DistributorApplicationSerializer(serializers.ModelSerializer):
+    region_label = serializers.CharField(source="get_region_display", read_only=True)
+
+    class Meta:
+        model = DistributorApplication
+        fields = [
+            "business_name",
+            "rut",
+            "business_activity",
+            "address",
+            "commune",
+            "region",
+            "region_label",
+            "phone",
+            "submitted_at",
+        ]
+        read_only_fields = ["region_label", "submitted_at"]
+
+    def validate_rut(self, value):
+        try:
+            return validate_rut(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages[0])
+
+    def validate_phone(self, value):
+        try:
+            return validate_phone(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages[0])
+
+
+def save_distributor_application(user, data):
+    """Guarda (o actualiza) los datos de la empresa y deja la solicitud pendiente."""
+    DistributorApplication.objects.update_or_create(user=user, defaults=data)
+    user.distributor_requested = True
+    user.save(update_fields=["distributor_requested"])
 
 
 class UserRegisterSerializer(serializers.ModelSerializer):
@@ -93,11 +171,20 @@ class UserRegisterSerializer(serializers.ModelSerializer):
 
     password = serializers.CharField(write_only=True, validators=[validate_password])
     role = serializers.ChoiceField(choices=PUBLIC_ROLE_CHOICES)
+    company = DistributorApplicationSerializer(write_only=True, required=False)
 
     class Meta:
         model = User
-        fields = ("username", "email", "password", "role", "distributor_requested")
+        fields = ("username", "email", "password", "role", "distributor_requested", "company")
         read_only_fields = ("distributor_requested",)
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        if attrs.get("role") == "distributor" and not attrs.get("company"):
+            raise serializers.ValidationError(
+                {"company": "Completa los datos de tu empresa para solicitar la cuenta de distribuidor."}
+            )
+        return attrs
 
     def validate_email(self, value):
         if User.objects.filter(email=value).exists():
@@ -106,14 +193,16 @@ class UserRegisterSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         # Quien pide cuenta de distribuidor parte como cliente hasta que un admin la apruebe.
-        wants_distributor = validated_data["role"] == "distributor"
-        return User.objects.create_user(
+        company = validated_data.pop("company", None)
+        user = User.objects.create_user(
             username=validated_data["username"],
             email=validated_data["email"],
             password=validated_data["password"],
             role="customer",
-            distributor_requested=wants_distributor,
         )
+        if validated_data["role"] == "distributor" and company:
+            save_distributor_application(user, company)
+        return user
 
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
@@ -132,6 +221,8 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class UserAdminSerializer(serializers.ModelSerializer):
+    distributor_application = DistributorApplicationSerializer(read_only=True)
+
     class Meta:
         model = User
         fields = [
@@ -140,6 +231,7 @@ class UserAdminSerializer(serializers.ModelSerializer):
             "email",
             "role",
             "distributor_requested",
+            "distributor_application",
             "is_active",
             "is_staff",
             "date_joined",
@@ -269,3 +361,74 @@ class PaymentAdminSerializer(serializers.ModelSerializer):
             "paid_at",
             "token_ws",
         ]
+
+
+PROMO_IMAGE_RE = re.compile(r"^/categorias/[a-z0-9-]+\.jpg$")
+
+
+class HomePromoSerializer(serializers.ModelSerializer):
+    """Contrato publico: la portada recibe el producto con el precio de su canal."""
+
+    kind_label = serializers.CharField(source="get_kind_display", read_only=True)
+    product = ProductSerializer(read_only=True)
+
+    class Meta:
+        model = HomePromo
+        fields = ["id", "kind", "kind_label", "title", "text", "cta_label", "link", "image", "product"]
+
+
+class PromoProductSummarySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Product
+        fields = ["id", "sku", "name"]
+
+
+class HomePromoAdminSerializer(serializers.ModelSerializer):
+    kind_label = serializers.CharField(source="get_kind_display", read_only=True)
+    product = PromoProductSummarySerializer(read_only=True)
+    product_id = serializers.PrimaryKeyRelatedField(
+        queryset=Product.objects.all(),
+        source="product",
+        allow_null=True,
+        required=False,
+    )
+
+    class Meta:
+        model = HomePromo
+        fields = [
+            "id",
+            "kind",
+            "kind_label",
+            "title",
+            "text",
+            "cta_label",
+            "product",
+            "product_id",
+            "link",
+            "image",
+            "position",
+            "is_active",
+        ]
+        read_only_fields = ["id", "kind_label", "product"]
+
+    def validate_link(self, value):
+        value = value.strip()
+        if value and (not value.startswith("/") or value.startswith("//")):
+            raise serializers.ValidationError("Usa una ruta interna de la tienda, por ejemplo /catalog?q=Bosch.")
+        return value
+
+    def validate_image(self, value):
+        value = value.strip()
+        if value and not PROMO_IMAGE_RE.match(value):
+            raise serializers.ValidationError("Elige una de las fotos de categoría.")
+        return value
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        product = attrs.get("product", getattr(self.instance, "product", None))
+        link = attrs.get("link", getattr(self.instance, "link", ""))
+        if not product and not link:
+            raise serializers.ValidationError(
+                {"link": "Indica un producto o un enlace para que la tarjeta lleve a algún lado."}
+            )
+        return attrs

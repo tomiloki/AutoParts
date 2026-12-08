@@ -2,15 +2,19 @@ import { useEffect, useMemo, useState } from 'react';
 
 import {
   createAdminCategory,
+  createAdminHomePromo,
   createAdminProduct,
   deleteAdminCategory,
+  deleteAdminHomePromo,
   deleteAdminProduct,
   getAdminCategories,
+  getAdminHomePromos,
   getAdminMetrics,
   getAdminOrders,
   getAdminPayments,
   getAdminProducts,
   getAdminUsers,
+  updateAdminHomePromo,
   updateAdminOrderStatus,
   updateAdminPaymentStatus,
   updateAdminProduct,
@@ -28,9 +32,38 @@ export const INITIAL_PRODUCT_FORM = {
   name: '',
   category_id: '',
   price: '',
+  sale_price: '',
   quantity: '',
   description: '',
 };
+
+export const PROMO_KINDS = [
+  ['oferta', 'Oferta'],
+  ['marca', 'Marca destacada'],
+  ['liquidacion', 'Liquidación'],
+  ['novedad', 'Novedad'],
+  ['temporada', 'Temporada'],
+];
+
+export const INITIAL_PROMO_FORM = {
+  kind: 'oferta',
+  title: '',
+  text: '',
+  cta_label: 'Ver productos',
+  product_id: '',
+  link: '',
+  image: '',
+  position: '1',
+  is_active: true,
+};
+
+// Primer mensaje de validación que devuelve la API, sea cual sea el campo.
+function firstApiError(err, fallback) {
+  const data = err.response?.data;
+  if (!data || typeof data !== 'object') return fallback;
+  const first = Object.values(data)[0];
+  return (Array.isArray(first) ? first[0] : first) || fallback;
+}
 
 function categoryIdFor(product) {
   return product.category?.id ?? product.category ?? '';
@@ -43,6 +76,10 @@ export function useAdminDashboard() {
   const [payments, setPayments] = useState([]);
   const [users, setUsers] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [promos, setPromos] = useState([]);
+  const [promoForm, setPromoForm] = useState(INITIAL_PROMO_FORM);
+  const [editingPromoId, setEditingPromoId] = useState(null);
+  const [promoError, setPromoError] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [opMessage, setOpMessage] = useState('');
@@ -55,13 +92,14 @@ export function useAdminDashboard() {
     setLoading(true);
     setError('');
     try {
-      const [m, productsData, ordersData, paymentsData, usersData, categoriesData] = await Promise.all([
+      const [m, productsData, ordersData, paymentsData, usersData, categoriesData, promosData] = await Promise.all([
         getAdminMetrics(),
         getAdminProducts(),
         getAdminOrders(),
         getAdminPayments(),
         getAdminUsers(),
         getAdminCategories(),
+        getAdminHomePromos(),
       ]);
       setMetrics(m);
       setProducts(productsData.results ?? productsData);
@@ -69,6 +107,10 @@ export function useAdminDashboard() {
       setPayments(paymentsData.results ?? paymentsData);
       setUsers(usersData.results ?? usersData);
       setCategories(categoriesData.results ?? categoriesData);
+      const promoList = promosData.results ?? promosData;
+      setPromos(promoList);
+      // Una promoción nueva propone quedar al final.
+      setPromoForm((prev) => (prev.title ? prev : { ...prev, position: String(promoList.length + 1) }));
     } catch {
       setError('No fue posible cargar el backoffice.');
       setMetrics(null);
@@ -77,6 +119,7 @@ export function useAdminDashboard() {
       setPayments([]);
       setUsers([]);
       setCategories([]);
+      setPromos([]);
     } finally {
       setLoading(false);
     }
@@ -146,6 +189,7 @@ export function useAdminDashboard() {
       ...productForm,
       category_id: Number(productForm.category_id),
       price: Number(productForm.price),
+      sale_price: productForm.sale_price === '' ? null : Number(productForm.sale_price),
       quantity: Number(productForm.quantity),
     };
 
@@ -159,8 +203,8 @@ export function useAdminDashboard() {
       }
       resetProductForm();
       await loadData();
-    } catch {
-      setError('No fue posible guardar el producto.');
+    } catch (err) {
+      setError(err.response?.data?.sale_price?.[0] || 'No fue posible guardar el producto.');
     }
   };
 
@@ -173,6 +217,7 @@ export function useAdminDashboard() {
       name: product.name,
       category_id: String(categoryIdFor(product)),
       price: String(product.price),
+      sale_price: product.sale_price == null ? '' : String(product.sale_price),
       quantity: String(product.quantity),
       description: product.description || '',
     });
@@ -188,6 +233,77 @@ export function useAdminDashboard() {
       await loadData();
     } catch (err) {
       setError(err.response?.data?.detail || 'No fue posible eliminar el producto.');
+    }
+  };
+
+  const resetPromoForm = () => {
+    setEditingPromoId(null);
+    setPromoError('');
+    setPromoForm({ ...INITIAL_PROMO_FORM, position: String(promos.length + 1) });
+  };
+
+  const handleSavePromo = async (event) => {
+    event.preventDefault();
+    setPromoError('');
+    const payload = {
+      ...promoForm,
+      product_id: promoForm.product_id === '' ? null : Number(promoForm.product_id),
+      position: Number(promoForm.position) || 0,
+    };
+    try {
+      if (editingPromoId) {
+        await updateAdminHomePromo(editingPromoId, payload);
+        showOperationMessage('Promoción actualizada');
+      } else {
+        await createAdminHomePromo(payload);
+        showOperationMessage('Promoción creada');
+      }
+      setEditingPromoId(null);
+      setPromoForm(INITIAL_PROMO_FORM);
+      await loadData();
+    } catch (err) {
+      setPromoError(firstApiError(err, 'No fue posible guardar la promoción.'));
+    }
+  };
+
+  const startEditPromo = (promo) => {
+    setEditingPromoId(promo.id);
+    setPromoError('');
+    setPromoForm({
+      kind: promo.kind,
+      title: promo.title,
+      text: promo.text || '',
+      cta_label: promo.cta_label,
+      product_id: promo.product ? String(promo.product.id) : '',
+      link: promo.link || '',
+      image: promo.image || '',
+      position: String(promo.position),
+      is_active: promo.is_active,
+    });
+  };
+
+  const handleTogglePromo = async (promo) => {
+    try {
+      await updateAdminHomePromo(promo.id, { is_active: !promo.is_active });
+      showOperationMessage(promo.is_active ? 'Promoción pausada' : 'Promoción activada');
+      await loadData();
+    } catch (err) {
+      setPromoError(firstApiError(err, 'No fue posible cambiar la promoción.'));
+    }
+  };
+
+  const handleDeletePromo = async (promo) => {
+    if (!window.confirm(`¿Eliminar la promoción "${promo.title}"?`)) return;
+    try {
+      await deleteAdminHomePromo(promo.id);
+      showOperationMessage('Promoción eliminada');
+      if (editingPromoId === promo.id) {
+        setEditingPromoId(null);
+        setPromoForm(INITIAL_PROMO_FORM);
+      }
+      await loadData();
+    } catch (err) {
+      setPromoError(firstApiError(err, 'No fue posible eliminar la promoción.'));
     }
   };
 
@@ -245,12 +361,16 @@ export function useAdminDashboard() {
     categories,
     categoryName,
     editingProductId,
+    editingPromoId,
     error,
     handlers: {
       handleCreateCategory,
       handleCreateOrUpdateProduct,
       handleDeleteCategory,
       handleDeleteProduct,
+      handleDeletePromo,
+      handleSavePromo,
+      handleTogglePromo,
       handleOrderStatus,
       handlePaymentStatus,
       handleRejectDistributor,
@@ -258,9 +378,12 @@ export function useAdminDashboard() {
       handleUserRole,
       loadData,
       resetProductForm,
+      resetPromoForm,
       setCategoryName,
       setProductForm,
+      setPromoForm,
       startEditProduct,
+      startEditPromo,
     },
     loading,
     opMessage,
@@ -268,6 +391,9 @@ export function useAdminDashboard() {
     payments,
     productForm,
     products,
+    promoError,
+    promoForm,
+    promos,
     summaryCards,
     users,
   };

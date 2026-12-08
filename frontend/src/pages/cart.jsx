@@ -124,6 +124,7 @@ export default function Cart() {
                   <div className="item-meta">
                     <p className="item-name">{product.name}</p>
                     <p className="item-price">
+                      {product.on_sale && <s className="item-price-before">${formatCLP(product.regular_price)}</s>}
                       ${formatCLP(unitPrice(product))}
                       {product.is_b2b_price && <span className="item-price-tag"> · neto mayorista</span>}
                     </p>

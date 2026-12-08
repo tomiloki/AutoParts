@@ -19,12 +19,14 @@ E-commerce full-stack de repuestos automotrices con canal minorista (B2C), canal
 ## Funcionalidades
 
 - Catálogo con búsqueda y filtro por categoría.
+- Ofertas: el administrador fija un precio de oferta por producto, que se ve con el precio normal tachado en el catálogo, la ficha y las promociones de la portada; el carrito y Webpay cobran el precio rebajado (los distribuidores aplican su descuento sobre ese precio).
 - Carrito y órdenes; el stock se descuenta solo cuando Webpay confirma el pago. Si el stock se agota mientras el cliente paga, el backend reembolsa el cobro automáticamente.
 - Control de acceso por rol: cliente (`customer`), distribuidor (`distributor`, con acceso al canal B2B y precios mayoristas) y administrador (`admin`).
 - Precios con IVA incluido para clientes finales y precios netos más IVA para distribuidores.
 - Fotos referenciales por categoría, de Wikimedia Commons con licencias libres ([créditos](docs/CREDITOS-IMAGENES.md)).
-- Alta de distribuidores con aprobación: quien se registra como distribuidor compra como cliente hasta que un administrador aprueba la solicitud.
-- Backoffice para productos, categorías, órdenes, pagos y usuarios, con métricas básicas.
+- Alta de distribuidores con aprobación: el cliente envía los datos de su empresa (razón social, RUT validado con dígito verificador, giro, dirección y teléfono) al registrarse o desde la página Distribuidores, y compra como cliente hasta que un administrador revisa esos datos en el backoffice y aprueba la solicitud.
+- Backoffice para productos, categorías, promociones de portada, órdenes, pagos y usuarios, con métricas básicas.
+- Promociones de portada editables: tres espacios bajo el banner para empujar una oferta, una marca o una liquidación; si apuntan a un producto muestran su precio vigente.
 - Documentación de la API con OpenAPI (Swagger UI y ReDoc).
 - Logs estructurados en JSON y header `X-Request-ID` para trazar cada request.
 - Límite de intentos por IP en login y registro, y pedidos sin pagar que expiran a los 60 minutos.
@@ -74,13 +76,15 @@ docker compose exec backend python manage.py bootstrap_portfolio --reset-stock
 | Área | Endpoints |
 | --- | --- |
 | Autenticación | `POST /api/token/`, `POST /api/token/refresh/`, `POST /api/register/` |
-| Catálogo | `GET /api/products/` (filtros `q`, `category`, `channel=b2b`) |
+| Distribuidores | `GET/POST /api/distributor-application/` |
+| Catálogo | `GET /api/products/` (filtros `q`, `category`, `on_sale`, `channel=b2b`) |
+| Portada | `GET /api/home-promos/` |
 | Carrito | `GET/POST /api/cart/`, `PATCH/DELETE /api/cart/{id}/` |
 | Órdenes | `POST /api/orders/`, `GET /api/orders/{id}/`, `GET /api/orders/user/` |
 | Webpay | `POST /api/webpay/init/`, `POST /api/webpay/return/`, `POST /api/webpay/commit/` |
-| Backoffice | `/api/admin/metrics/`, `/api/admin/products/`, `/api/admin/categories/`, `/api/admin/orders/`, `/api/admin/payments/`, `/api/admin/users/` |
+| Backoffice | `/api/admin/metrics/`, `/api/admin/products/`, `/api/admin/categories/`, `/api/admin/orders/`, `/api/admin/payments/`, `/api/admin/users/`, `/api/admin/home-promos/` |
 
-El registro público permite crear cuentas de cliente o solicitar una cuenta de distribuidor. La solicitud queda pendiente hasta que un administrador la aprueba desde el backoffice; recién ahí se habilitan el canal B2B y los precios mayoristas, que el backend aplica al crear cada orden. Detalle completo en [docs/API.md](docs/API.md).
+El registro público permite crear cuentas de cliente o solicitar una cuenta de distribuidor con los datos de la empresa; un cliente ya registrado también puede pedirla desde la página Distribuidores. La solicitud queda pendiente hasta que un administrador la aprueba desde el backoffice; recién ahí se habilitan el canal B2B y los precios mayoristas, que el backend aplica al crear cada orden. Detalle completo en [docs/API.md](docs/API.md).
 
 ## Pruebas
 

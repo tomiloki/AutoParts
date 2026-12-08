@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import CartItem, Category, Order, OrderItem, Payment, Product, User
+from .models import CartItem, Category, DistributorApplication, HomePromo, Order, OrderItem, Payment, Product, User
 
 
 @admin.register(Category)
@@ -11,7 +11,7 @@ class CategoryAdmin(admin.ModelAdmin):
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ("id", "sku", "name", "brand", "category", "price", "quantity")
+    list_display = ("id", "sku", "name", "brand", "category", "price", "sale_price", "quantity")
     list_filter = ("category", "brand")
     search_fields = ("sku", "name", "brand", "internal_code")
 
@@ -46,3 +46,16 @@ class PaymentAdmin(admin.ModelAdmin):
 class CartItemAdmin(admin.ModelAdmin):
     list_display = ("id", "user", "product", "quantity", "added_at")
     list_filter = ("added_at",)
+
+
+@admin.register(HomePromo)
+class HomePromoAdmin(admin.ModelAdmin):
+    list_display = ("id", "position", "kind", "title", "product", "is_active")
+    list_filter = ("kind", "is_active")
+    raw_id_fields = ("product",)
+
+
+@admin.register(DistributorApplication)
+class DistributorApplicationAdmin(admin.ModelAdmin):
+    list_display = ("id", "business_name", "rut", "user", "commune", "region", "submitted_at")
+    search_fields = ("business_name", "rut", "user__username")

@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.core.files.storage import default_storage
 from django.core.management import BaseCommand, call_command
 
-from api.models import Category, Product
+from api.models import Category, HomePromo, Product
 
 
 class Command(BaseCommand):
@@ -35,6 +35,8 @@ class Command(BaseCommand):
             self._load_products_fixture()
 
         self._ensure_demo_product()
+        self._ensure_demo_offers()
+        self._ensure_home_promos()
         self._clear_missing_images()
         self._rebalance_catalog_stock(force_all=options["reset_stock"])
         self._ensure_demo_users(force_passwords=options["force_passwords"])
@@ -152,6 +154,62 @@ class Command(BaseCommand):
         self.stdout.write(f"Producto demo {action}: {product.sku}")
         # Versiones anteriores lo guardaban en una categoria propia; se elimina si quedo vacia.
         Category.objects.filter(name="Demo Portfolio", products__isnull=True).delete()
+
+    # Ofertas de la portada. Solo se cargan si no hay ninguna, para no pisar las que edite el admin.
+    DEMO_OFFERS = {
+        "PORT-DEMO-001": Decimal("84990"),
+        "AP-00047": Decimal("63990"),
+        "AP-00055": Decimal("11990"),
+        "AP-00031": Decimal("52990"),
+        "AP-00079": Decimal("49990"),
+        "AP-00006": Decimal("9990"),
+    }
+
+    def _ensure_demo_offers(self):
+        if Product.objects.filter(sale_price__isnull=False).exists():
+            self.stdout.write("Ofertas demo omitidas: ya hay productos en oferta.")
+            return
+        applied = 0
+        for sku, sale_price in self.DEMO_OFFERS.items():
+            applied += Product.objects.filter(sku=sku, price__gt=sale_price).update(sale_price=sale_price)
+        self.stdout.write(f"Ofertas demo aplicadas: {applied}")
+
+    def _ensure_home_promos(self):
+        """Tres promociones de ejemplo para la portada. No pisa las que ya edito el admin."""
+        if HomePromo.objects.exists():
+            self.stdout.write("Promociones de portada omitidas: ya existen.")
+            return
+        promos = [
+            {
+                "kind": HomePromo.KIND_OFFER,
+                "title": "Kit de frenos delanteros",
+                "text": "Pastillas y discos para autos compactos, listos para instalar.",
+                "cta_label": "Ver oferta",
+                "product": Product.objects.filter(sku="PORT-DEMO-001").first(),
+                "link": "/catalog?ofertas=1",
+                "image": "/categorias/pastillas-de-freno.jpg",
+            },
+            {
+                "kind": HomePromo.KIND_BRAND,
+                "title": "Todo Bosch en un solo lugar",
+                "text": "Filtros, frenos, baterías, bujías, alternadores y sensores de la marca alemana.",
+                "cta_label": "Ver productos Bosch",
+                "link": "/catalog?q=Bosch",
+                "image": "/categorias/filtros-de-aceite.jpg",
+            },
+            {
+                "kind": HomePromo.KIND_CLEARANCE,
+                "title": "Kit de emergencia Michelin",
+                "text": "14 piezas con cables de arranque, linterna y botiquín para el viaje.",
+                "cta_label": "Aprovechar",
+                "product": Product.objects.filter(sku="AP-00079").first(),
+                "link": "/catalog?q=Michelin",
+                "image": "/categorias/kits-de-emergencia.jpg",
+            },
+        ]
+        for position, data in enumerate(promos, start=1):
+            HomePromo.objects.create(position=position, **data)
+        self.stdout.write(f"Promociones de portada creadas: {len(promos)}")
 
     def _rebalance_catalog_stock(self, force_all: bool = False):
         products_to_restock = Product.objects.all() if force_all else Product.objects.filter(quantity__lte=0)

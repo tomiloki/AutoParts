@@ -140,3 +140,19 @@
   width: 100%;
   margin-top: 0.5rem;
 }
+
+.product-card-flag.sale {
+  background: var(--accent);
+}
+
+.product-price-before {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.product-price.sale {
+  color: var(--accent);
+}

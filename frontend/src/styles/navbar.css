@@ -1,12 +1,13 @@
+/* La fila principal y la de navegación son sticky por separado: al bajar, la de
+   navegación se desliza bajo la principal y al subir vuelve a aparecer. */
 .site-header {
   position: sticky;
   top: 0;
-  z-index: 100;
+  z-index: 101;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
 
-/* Barra superior */
 /* Fila principal */
 .header-main-inner {
   display: grid;
@@ -123,7 +124,23 @@
 
 /* Fila de navegación */
 .header-nav {
-  border-top: 1px solid var(--border);
+  position: sticky;
+  top: var(--header-main-h, 69px);
+  z-index: 100;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  transition: transform 0.2s ease, visibility 0.2s;
+}
+
+.header-nav.is-hidden {
+  transform: translateY(-100%);
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header-nav {
+    transition: none;
+  }
 }
 
 .header-nav-inner {
@@ -281,4 +298,9 @@
     grid-template-columns: 1fr;
     min-width: 240px;
   }
+}
+
+.nav-link.is-active {
+  color: var(--accent);
+  font-weight: 600;
 }

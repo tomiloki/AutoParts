@@ -1,6 +1,6 @@
 import React from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import App from './App';
 import Navbar from './components/Navbar';
@@ -9,7 +9,8 @@ import ProductCard from './components/productCard';
 import Cart from './pages/cart';
 import Home from './pages/home';
 import Catalog from './pages/catalog';
-import { UsersTable } from './pages/admin/AdminDashboardSections';
+import { PromoManager, UsersTable } from './pages/admin/AdminDashboardSections';
+import { INITIAL_PROMO_FORM } from './pages/admin/useAdminDashboard';
 import Login from './pages/login';
 import Register from './pages/register';
 import ProductImage from './components/ProductImage';
@@ -17,6 +18,10 @@ import * as authContext from './context/authContext';
 import { addToCart, getCartItems } from './services/cartService';
 import { getCategories } from './services/categoryService';
 import { getProducts } from './services/productService';
+import { getHomePromos } from './services/promoService';
+import { getDistributorApplication, submitDistributorApplication } from './services/distributorService';
+import Distributors from './pages/distributors';
+import { activeNavKey } from './components/Navbar';
 import { commitWebpay } from './services/paymentService';
 
 jest.mock('./services/categoryService', () => ({
@@ -25,6 +30,15 @@ jest.mock('./services/categoryService', () => ({
 
 jest.mock('./services/productService', () => ({
   getProducts: jest.fn(),
+}));
+
+jest.mock('./services/promoService', () => ({
+  getHomePromos: jest.fn(),
+}));
+
+jest.mock('./services/distributorService', () => ({
+  getDistributorApplication: jest.fn(),
+  submitDistributorApplication: jest.fn(),
 }));
 
 jest.mock('./services/paymentService', () => ({
@@ -76,6 +90,7 @@ beforeEach(() => {
   });
   getCategories.mockResolvedValue([{ id: 1, name: 'Filtros' }]);
   getProducts.mockResolvedValue({ results: [sampleProduct] });
+  getHomePromos.mockResolvedValue([]);
 });
 
 test('protected admin route redirects unauthenticated users to login', async () => {
@@ -205,6 +220,53 @@ test('users table lets the admin approve or reject distributor requests', () => 
   expect(onRejectDistributor).toHaveBeenCalledWith(7);
 });
 
+test('promo manager shows which promos reach the home page and edits them', () => {
+  const onEdit = jest.fn();
+  const onToggle = jest.fn();
+  const onSubmit = jest.fn((event) => event.preventDefault());
+  const promo = (id, extra) => ({
+    id, kind: 'marca', kind_label: 'Marca destacada', title: `Promo ${id}`, text: '', cta_label: 'Ver',
+    link: '/catalog', image: '', product: null, position: id, is_active: true, ...extra,
+  });
+  const promos = [
+    promo(1, { product: { id: 81, sku: 'PORT-DEMO-001', name: 'Kit de frenos' }, link: '' }),
+    promo(2),
+    promo(3, { is_active: false }),
+    promo(4),
+    promo(5),
+  ];
+
+  render(
+    <PromoManager
+      editingPromoId={null}
+      error="Indica un producto o un enlace."
+      form={INITIAL_PROMO_FORM}
+      onCancel={jest.fn()}
+      onChange={jest.fn()}
+      onDelete={jest.fn()}
+      onEdit={onEdit}
+      onSubmit={onSubmit}
+      onToggle={onToggle}
+      products={[{ id: 81, sku: 'PORT-DEMO-001', name: 'Kit de frenos' }]}
+      promos={promos}
+    />
+  );
+
+  const rows = screen.getAllByRole('row').slice(1);
+  expect(rows.map((row) => row.cells[4].textContent)).toEqual([
+    'En portada', 'En portada', 'Pausada', 'En portada', 'Activa, sin espacio',
+  ]);
+  expect(rows[0]).toHaveTextContent('Kit de frenos (PORT-DEMO-001)');
+  expect(screen.getByRole('alert')).toHaveTextContent('Indica un producto o un enlace.');
+
+  fireEvent.click(within(rows[2]).getByRole('button', { name: 'Activar' }));
+  expect(onToggle).toHaveBeenCalledWith(promos[2]);
+  fireEvent.click(within(rows[1]).getByRole('button', { name: 'Editar' }));
+  expect(onEdit).toHaveBeenCalledWith(promos[1]);
+  fireEvent.click(screen.getByRole('button', { name: 'Crear promoción' }));
+  expect(onSubmit).toHaveBeenCalled();
+});
+
 test('checkout explains the refund when stock ran out after payment', async () => {
   commitWebpay.mockRejectedValue({
     response: {
@@ -279,15 +341,102 @@ test('category photo matches names with tildes', () => {
   expect(screen.getByRole('presentation')).toHaveAttribute('src', '/categorias/bujias.jpg');
 });
 
-test('register preselects the distributor account type from the home link', () => {
+test('register preselects the distributor account type and asks for the company data', () => {
   renderWithRouter(<Register />, '/register?tipo=distribuidor');
 
   expect(screen.getByTestId('register-role')).toHaveValue('distributor');
   expect(screen.getByTestId('register-distributor-hint')).toBeInTheDocument();
+  expect(screen.getByLabelText('Razón social')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('RUT de la empresa'), { target: { value: '761234560' } });
+  expect(screen.getByLabelText('RUT de la empresa')).toHaveValue('76.123.456-0');
+
+  fireEvent.change(screen.getByTestId('register-role'), { target: { value: 'customer' } });
+  expect(screen.queryByTestId('register-company')).not.toBeInTheDocument();
+});
+
+test('header highlights only the link of the current page', () => {
+  expect(activeNavKey('/catalog', '')).toBe('catalog');
+  expect(activeNavKey('/catalog', '?category=3')).toBe('catalog');
+  expect(activeNavKey('/catalog', '?ofertas=1')).toBe('offers');
+  expect(activeNavKey('/distribuidores', '')).toBe('distributors');
+  expect(activeNavKey('/', '')).toBe('');
+
+  renderWithRouter(<Navbar />, '/about');
+  expect(screen.getByTestId('nav-about-link')).toHaveClass('is-active');
+  expect(screen.getByTestId('nav-about-link')).toHaveAttribute('aria-current', 'page');
+  expect(screen.getByTestId('nav-offers-link')).not.toHaveClass('is-active');
+  expect(screen.getByTestId('nav-distributors-link')).toHaveAttribute('href', '/distribuidores');
+});
+
+test('distributors page sends logged-out visitors to log in', () => {
+  render(
+    <MemoryRouter initialEntries={['/distribuidores']}>
+      <Routes>
+        <Route path="/distribuidores" element={<Distributors />} />
+        <Route path="/login" element={<Login />} />
+      </Routes>
+    </MemoryRouter>
+  );
+
+  expect(screen.getByTestId('login-form')).toBeInTheDocument();
+  expect(screen.getByText('Inicia sesión para solicitar tu cuenta de distribuidor.')).toBeInTheDocument();
+  expect(screen.getByTestId('login-register-distributor')).toHaveAttribute('href', '/register?tipo=distribuidor');
+});
+
+test('customer sends the distributor request and sees the confirmation', async () => {
+  authContext.useAuth.mockReturnValue({ isLoggedIn: true, role: 'customer', user: { username: 'cliente' } });
+  getDistributorApplication.mockResolvedValue({ status: 'none', application: null });
+  submitDistributorApplication.mockResolvedValue({
+    status: 'pending',
+    application: { business_name: 'Repuestos del Sur SpA', rut: '76123456-0', submitted_at: '2026-12-07T12:00:00Z' },
+  });
+
+  renderWithRouter(<Distributors />, '/distribuidores');
+
+  await screen.findByTestId('distributor-form');
+  fireEvent.click(screen.getByTestId('distributor-submit'));
+  expect(submitDistributorApplication).not.toHaveBeenCalled();
+  expect(screen.getAllByText('Este dato es obligatorio.')).toHaveLength(7);
+
+  const values = {
+    'Razón social': 'Repuestos del Sur SpA',
+    'RUT de la empresa': '761234560',
+    Giro: 'Venta de repuestos',
+    'Dirección': 'Av. Matta 1234',
+    Comuna: 'Santiago',
+    'Región': 'metropolitana',
+    'Teléfono de contacto': '+56 9 1234 5678',
+  };
+  Object.entries(values).forEach(([label, value]) => {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  });
+  fireEvent.click(screen.getByTestId('distributor-submit'));
+
+  const sent = await screen.findByTestId('distributor-sent');
+  expect(submitDistributorApplication).toHaveBeenCalledWith(expect.objectContaining({ rut: '76.123.456-0', region: 'metropolitana' }));
+  expect(within(sent).getByText('Repuestos del Sur SpA')).toBeInTheDocument();
+  expect(within(sent).getByRole('link', { name: 'Volver al inicio' })).toHaveAttribute('href', '/');
+});
+
+test('distributors page shows a pending request instead of the form', async () => {
+  authContext.useAuth.mockReturnValue({ isLoggedIn: true, role: 'customer', user: { username: 'cliente' } });
+  getDistributorApplication.mockResolvedValue({
+    status: 'pending',
+    application: { business_name: 'Taller Norte', rut: '761234560', submitted_at: '2026-12-07T12:00:00Z' },
+  });
+
+  renderWithRouter(<Distributors />, '/distribuidores');
+
+  const pending = await screen.findByTestId('distributor-pending');
+  expect(within(pending).getByText('Taller Norte')).toBeInTheDocument();
+  expect(screen.queryByTestId('distributor-form')).not.toBeInTheDocument();
 });
 
 test('home links each category to the filtered catalog and shows featured products', async () => {
   getCategories.mockResolvedValue([{ id: 3, name: 'Bujías' }]);
+  getProducts.mockImplementation((params = {}) => Promise.resolve({
+    results: params.on_sale ? [] : [sampleProduct],
+  }));
 
   renderWithRouter(<Home />);
 
@@ -295,6 +444,46 @@ test('home links each category to the filtered catalog and shows featured produc
   expect(categoryLink).toHaveAttribute('href', '/catalog?category=3');
   expect(await screen.findByText('Filtro premium')).toBeInTheDocument();
   expect(screen.getByTestId('home-distributor-cta')).toBeInTheDocument();
+});
+
+test('home promos come from the backoffice with the live product price', async () => {
+  const kit = {
+    ...sampleProduct,
+    id: 11,
+    name: 'Kit de frenos delanteros (pastillas y discos)',
+    category: { id: 5, name: 'Pastillas de freno' },
+    effective_price: 84990,
+    regular_price: 99990,
+    on_sale: true,
+    discount_percent: 15,
+  };
+  const soldOut = { ...sampleProduct, id: 12, name: 'Kit agotado', quantity: 0 };
+  getProducts.mockResolvedValue({ results: [sampleProduct, kit] });
+  getHomePromos.mockResolvedValue([
+    { id: 1, kind_label: 'Oferta', title: 'Kit de frenos', text: '', cta_label: 'Ver oferta', link: '', image: '', product: kit },
+    { id: 2, kind_label: 'Marca destacada', title: 'Todo Bosch', text: 'Filtros y frenos', cta_label: 'Ver Bosch', link: '/catalog?q=Bosch', image: '/categorias/filtros-de-aceite.jpg', product: null },
+    { id: 3, kind_label: 'Liquidación', title: 'Kit agotado', text: '', cta_label: 'Ver', link: '/catalog?q=kit', image: '', product: soldOut },
+    { id: 4, kind_label: 'Novedad', title: 'Cuarta promo', text: '', cta_label: 'Ver', link: '/catalog', image: '', product: null },
+  ]);
+
+  renderWithRouter(<Home />);
+
+  const offerPromo = await screen.findByTestId('home-promo-1');
+  expect(offerPromo).toHaveAttribute('href', '/product/11');
+  expect(within(offerPromo).getByText('Oferta')).toBeInTheDocument();
+  expect(within(offerPromo).getByText('$99.990')).toBeInTheDocument();
+  expect(within(offerPromo).getByText('$84.990')).toBeInTheDocument();
+  expect(within(offerPromo).getByText('-15%')).toBeInTheDocument();
+  expect(screen.getByTestId('home-promo-2')).toHaveAttribute('href', '/catalog?q=Bosch');
+  // Producto agotado: enlaza al respaldo y no muestra precio.
+  const soldOutPromo = screen.getByTestId('home-promo-3');
+  expect(soldOutPromo).toHaveAttribute('href', '/catalog?q=kit');
+  expect(within(soldOutPromo).queryByText(/\$/)).not.toBeInTheDocument();
+  // Solo hay tres espacios.
+  expect(screen.queryByTestId('home-promo-4')).not.toBeInTheDocument();
+  // El producto promocionado no se repite en destacados.
+  expect(await screen.findByText('Filtro premium')).toBeInTheDocument();
+  expect(screen.queryByText(kit.name)).not.toBeInTheDocument();
 });
 
 test('product card sends logged-out visitors to the login page instead of calling the API', () => {
@@ -347,10 +536,20 @@ test('add to cart button confirms on the button itself', async () => {
   expect(button).toHaveClass('is-added');
 });
 
-test('catalog shows the wholesale notice to distributors', async () => {
-  authContext.useAuth.mockReturnValue({ isLoggedIn: true, role: 'distributor' });
+test('navbar hides the navigation row when scrolling down and shows it when scrolling up', async () => {
+  getCartItems.mockResolvedValue([]);
+  renderWithRouter(<Navbar />);
+  const nav = screen.getByRole('navigation', { name: 'Navegación principal' });
+  const scrollTo = async (y) => {
+    Object.defineProperty(window, 'scrollY', { value: y, configurable: true, writable: true });
+    fireEvent.scroll(window);
+  };
 
-  renderWithRouter(<Catalog />);
+  await scrollTo(600);
+  await waitFor(() => expect(nav).toHaveClass('is-hidden'));
 
-  expect(await screen.findByTestId('catalog-b2b-notice')).toBeInTheDocument();
+  await scrollTo(400);
+  await waitFor(() => expect(nav).not.toHaveClass('is-hidden'));
+
+  Object.defineProperty(window, 'scrollY', { value: 0, configurable: true, writable: true });
 });

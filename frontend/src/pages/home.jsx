@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 
@@ -6,6 +6,7 @@ import ProductCard from '../components/productCard';
 import { useAuth } from '../context/authContext';
 import { getCategories } from '../services/categoryService';
 import { getProducts } from '../services/productService';
+import { getHomePromos } from '../services/promoService';
 import { categoryImageFor } from '../utils/categoryImages';
 import { PRODUCT_PLACEHOLDER } from '../components/ProductImage';
 import '../styles/catalog.css';
@@ -13,9 +14,44 @@ import '../styles/home.css';
 
 const FEATURED_COUNT = 5;
 
+const formatCLP = (value) => `$${Math.round(value).toLocaleString('es-CL')}`;
+
+// Hay tres espacios bajo el banner; el admin decide qué va en cada uno desde el backoffice.
+const PROMO_SLOTS = 3;
+
+function PromoCard({ promo }) {
+  const product = promo.product && promo.product.quantity > 0 ? promo.product : null;
+  const to = product ? `/product/${product.id}` : promo.link || '/catalog';
+  const image = promo.image || categoryImageFor(promo.product?.category?.name) || PRODUCT_PLACEHOLDER;
+  const onSale = Boolean(product?.on_sale);
+  return (
+    <Link to={to} className="home-promo" data-testid={`home-promo-${promo.id}`}>
+      <span className="home-promo-copy">
+        <span className="home-promo-kicker">{promo.kind_label}</span>
+        <span className="home-promo-title">{promo.title}</span>
+        {promo.text && <span className="home-promo-text">{promo.text}</span>}
+        {product && (
+          <span className="home-promo-price">
+            {onSale && <s>{formatCLP(product.regular_price)}</s>}
+            <strong>{formatCLP(product.effective_price)}</strong>
+          </span>
+        )}
+        <span className="home-promo-cta">
+          {promo.cta_label} <ArrowRight size={15} aria-hidden="true" />
+        </span>
+      </span>
+      <span className="home-promo-media" aria-hidden="true">
+        <img src={image} alt="" loading="lazy" width="320" height="240" />
+        {onSale && <span className="home-promo-badge">-{product.discount_percent}%</span>}
+      </span>
+    </Link>
+  );
+}
+
 // Prefiere productos con stock de categorías distintas para que la portada no repita lo mismo.
-function pickFeatured(products) {
-  const inStock = products.filter((product) => product.quantity > 0);
+// Los productos que ya están en las promociones de arriba no se repiten aquí.
+function pickFeatured(products, promotedIds) {
+  const inStock = products.filter((product) => product.quantity > 0 && !promotedIds.has(product.id));
   const seen = new Set();
   const varied = inStock.filter((product) => {
     const key = product.category?.id;
@@ -28,14 +64,31 @@ function pickFeatured(products) {
 }
 
 // Marcas con productos en el catálogo de demostración; cada una busca por nombre.
-const BRANDS = ['Bosch', 'ACDelco', 'TRW', 'Valeo', 'Brembo', 'Denso', 'NGK', 'Mann', 'Monroe', 'Varta', 'Philips', 'Hella'];
+// Logos de Wikimedia Commons (frontend/public/marcas, créditos en docs/CREDITOS-IMAGENES.md).
+// Monroe no tiene logo libre, así que se muestra con su nombre.
+const BRANDS = [
+  { name: 'Bosch', logo: 'bosch' },
+  { name: 'ACDelco', logo: 'acdelco' },
+  { name: 'TRW', logo: 'trw' },
+  { name: 'Valeo', logo: 'valeo' },
+  { name: 'Brembo', logo: 'brembo' },
+  { name: 'Denso', logo: 'denso' },
+  { name: 'NGK', logo: 'ngk' },
+  { name: 'Mann', logo: 'mann' },
+  { name: 'Monroe' },
+  { name: 'Varta', logo: 'varta' },
+  { name: 'Philips', logo: 'philips' },
+  { name: 'Hella', logo: 'hella' },
+];
 
 export default function Home() {
   const navigate = useNavigate();
   const { isLoggedIn, role } = useAuth();
   const isDistributor = isLoggedIn && (role === 'distributor' || role === 'admin');
   const [categories, setCategories] = useState([]);
-  const [featured, setFeatured] = useState([]);
+  const [latestProducts, setLatestProducts] = useState([]);
+  const [promos, setPromos] = useState([]);
+  const [loadingPromos, setLoadingPromos] = useState(true);
   const [loadingProducts, setLoadingProducts] = useState(true);
 
   useEffect(() => {
@@ -46,15 +99,23 @@ export default function Home() {
     getProducts({ page: 1 })
       .then((data) => {
         if (!mounted) return;
-        const results = data.results ?? data;
-        setFeatured(pickFeatured(results));
+        setLatestProducts(data.results ?? data);
       })
-      .catch(() => mounted && setFeatured([]))
+      .catch(() => mounted && setLatestProducts([]))
       .finally(() => mounted && setLoadingProducts(false));
+    getHomePromos()
+      .then((data) => mounted && setPromos(data.slice(0, PROMO_SLOTS)))
+      .catch(() => mounted && setPromos([]))
+      .finally(() => mounted && setLoadingPromos(false));
     return () => {
       mounted = false;
     };
   }, []);
+
+  const featured = useMemo(() => {
+    const promotedIds = new Set(promos.map((promo) => promo.product?.id).filter(Boolean));
+    return pickFeatured(latestProducts, promotedIds);
+  }, [latestProducts, promos]);
 
   return (
     <main className="home-page fade-in-up">
@@ -63,14 +124,14 @@ export default function Home() {
           <p className="eyebrow">Repuestos automotrices</p>
           <h1 id="home-title">Repuestos para tu auto y para tu taller</h1>
           <p>
-            Frenos, filtros, encendido, suspensión y más, con precio para clientes finales y para distribuidores.
+            Frenos, filtros, encendido y suspensión de las marcas que ya conoces.
           </p>
           <div className="home-banner-actions">
             <button type="button" className="btn-primary" onClick={() => navigate('/catalog')}>
               Ver catálogo
             </button>
             {!isDistributor && (
-              <Link to="/register?tipo=distribuidor" className="home-banner-link">
+              <Link to="/distribuidores" className="home-banner-link">
                 Soy distribuidor <ArrowRight size={16} aria-hidden="true" />
               </Link>
             )}
@@ -80,6 +141,22 @@ export default function Home() {
           <img src="/categorias/discos-de-freno.jpg" alt="" />
         </div>
       </section>
+
+      {(loadingPromos || promos.length > 0) && (
+        <ul className="page-shell home-promos" aria-label="Promociones" aria-busy={loadingPromos}>
+          {loadingPromos
+            ? Array.from({ length: PROMO_SLOTS }).map((_, index) => (
+              <li key={index} aria-hidden="true">
+                <div className="home-promo skeleton" />
+              </li>
+            ))
+            : promos.map((promo) => (
+              <li key={promo.id}>
+                <PromoCard promo={promo} />
+              </li>
+            ))}
+        </ul>
+      )}
 
       <section className="page-shell home-section" aria-labelledby="home-categories-title">
         <div className="section-head">
@@ -131,9 +208,19 @@ export default function Home() {
           <h2 id="home-brands-title">Marcas destacadas</h2>
         </div>
         <ul className="brand-grid">
-          {BRANDS.map((brand) => (
-            <li key={brand}>
-              <Link to={`/catalog?q=${encodeURIComponent(brand)}`} className="brand-tile">{brand}</Link>
+          {BRANDS.map(({ name, logo }) => (
+            <li key={name}>
+              <Link
+                to={`/catalog?q=${encodeURIComponent(name)}`}
+                className={`brand-tile${logo ? ' has-logo' : ''}`}
+                aria-label={`Ver productos ${name}`}
+              >
+                {logo ? (
+                  <img src={`/marcas/${logo}.svg`} alt={name} loading="lazy" className={`brand-logo brand-logo-${logo}`} />
+                ) : (
+                  <span className="brand-tile-name">{name}</span>
+                )}
+              </Link>
             </li>
           ))}
         </ul>
@@ -148,14 +235,9 @@ export default function Home() {
               todo el catálogo.
             </p>
           </div>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => navigate('/register?tipo=distribuidor')}
-            data-testid="home-distributor-cta"
-          >
+          <Link to="/distribuidores" className="btn-primary" data-testid="home-distributor-cta">
             Solicitar cuenta de distribuidor
-          </button>
+          </Link>
         </section>
       )}
     </main>

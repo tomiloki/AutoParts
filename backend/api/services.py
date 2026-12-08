@@ -56,10 +56,13 @@ def has_b2b_pricing(user) -> bool:
 
 
 def unit_price_for(product, user) -> Decimal:
-    """Precio unitario del usuario: neto mayorista para roles B2B, precio de lista con IVA para el resto."""
+    """Precio unitario del usuario: neto mayorista para roles B2B, precio con IVA para el resto.
+
+    Si el producto esta en oferta, ambos parten del precio de oferta.
+    """
     if has_b2b_pricing(user):
-        return compute_b2b_price(product.price, settings.B2B_DISCOUNT_PERCENT)
-    return Decimal(product.price)
+        return compute_b2b_price(product.current_price, settings.B2B_DISCOUNT_PERCENT)
+    return Decimal(product.current_price)
 
 
 def expire_stale_orders(now=None) -> int:
