@@ -19,7 +19,7 @@ E-commerce full-stack de repuestos automotrices con canal minorista (B2C), canal
 ## Funcionalidades
 
 - Catálogo con búsqueda y filtro por categoría.
-- Ofertas: el administrador fija un precio de oferta por producto; la portada muestra las de la semana con el precio normal tachado, y el carrito y Webpay cobran el precio rebajado (los distribuidores aplican su descuento sobre ese precio).
+- Ofertas: el administrador fija un precio de oferta por producto, que se ve con el precio normal tachado en el catálogo, la ficha y las promociones de la portada; el carrito y Webpay cobran el precio rebajado (los distribuidores aplican su descuento sobre ese precio).
 - Carrito y órdenes; el stock se descuenta solo cuando Webpay confirma el pago. Si el stock se agota mientras el cliente paga, el backend reembolsa el cobro automáticamente.
 - Control de acceso por rol: cliente (`customer`), distribuidor (`distributor`, con acceso al canal B2B y precios mayoristas) y administrador (`admin`).
 - Precios con IVA incluido para clientes finales y precios netos más IVA para distribuidores.

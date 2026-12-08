@@ -226,8 +226,140 @@
 }
 
 /* Franja de servicios bajo el banner */
-.home-offers {
-  margin-top: calc(var(--space-5) - var(--space-6));
+.home-promos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-top: calc(var(--space-4) - var(--space-6));
+  margin-bottom: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-promo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40%;
+  height: 100%;
+  min-height: 170px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.home-promo:hover,
+.home-promo:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.08);
+}
+
+.home-promo-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: var(--space-4) var(--space-5);
+}
+
+.home-promo-kicker {
+  align-self: flex-start;
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.home-promo-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.home-promo-text {
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+
+.home-promo-price {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-promo-price s {
+  font-size: 0.82rem;
+  color: var(--text-3);
+}
+
+.home-promo-price strong {
+  font-size: 1.1rem;
+  color: var(--accent);
+}
+
+.home-promo-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: auto;
+  padding-top: var(--space-2);
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.home-promo-media {
+  position: relative;
+}
+
+.home-promo-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.home-promo:hover .home-promo-media img {
+  transform: scale(1.04);
+}
+
+.home-promo-badge {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+@media (max-width: 1100px) {
+  .home-promos {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: var(--space-2);
+  }
+
+  .home-promos li {
+    flex: 0 0 min(380px, 88%);
+    scroll-snap-align: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-promo-media img {
+    transition: none;
+  }
 }
 
 @media (max-width: 1100px) {
@@ -288,5 +420,11 @@
 
   .product-grid.featured-grid > :nth-child(n + 3) {
     display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .home-promo {
+    grid-template-columns: minmax(0, 1fr) 34%;
   }
 }

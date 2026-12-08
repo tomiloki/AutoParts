@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 
 import ProductCard from '../components/productCard';
+import HOME_PROMOS from '../data/homePromos';
 import { useAuth } from '../context/authContext';
 import { getCategories } from '../services/categoryService';
 import { getProducts } from '../services/productService';
@@ -13,12 +14,40 @@ import '../styles/home.css';
 
 const FEATURED_COUNT = 5;
 
-const OFFERS_COUNT = 5;
+const formatCLP = (value) => `$${Math.round(value).toLocaleString('es-CL')}`;
+
+function PromoCard({ promo, product }) {
+  const onSale = Boolean(product?.on_sale);
+  const to = product ? `/product/${product.id}` : promo.to;
+  return (
+    <Link to={to} className="home-promo" data-testid={`home-promo-${promo.id}`}>
+      <span className="home-promo-copy">
+        <span className="home-promo-kicker">{promo.kicker}</span>
+        <span className="home-promo-title">{promo.title}</span>
+        <span className="home-promo-text">{promo.text}</span>
+        {onSale && (
+          <span className="home-promo-price">
+            <s>{formatCLP(product.regular_price)}</s>
+            <strong>{formatCLP(product.effective_price)}</strong>
+          </span>
+        )}
+        <span className="home-promo-cta">
+          {promo.cta} <ArrowRight size={15} aria-hidden="true" />
+        </span>
+      </span>
+      <span className="home-promo-media" aria-hidden="true">
+        <img src={promo.image} alt="" loading="lazy" width="320" height="240" />
+        {onSale && <span className="home-promo-badge">-{product.discount_percent}%</span>}
+      </span>
+    </Link>
+  );
+}
 
 // Prefiere productos con stock de categorías distintas para que la portada no repita lo mismo.
 function pickFeatured(products) {
-  // Las ofertas tienen su propia sección; aquí no se repiten.
-  const inStock = products.filter((product) => product.quantity > 0 && !product.on_sale);
+  // Los productos que ya están en las promociones de arriba no se repiten aquí.
+  const promoted = new Set(HOME_PROMOS.map((promo) => promo.sku).filter(Boolean));
+  const inStock = products.filter((product) => product.quantity > 0 && !promoted.has(product.sku));
   const seen = new Set();
   const varied = inStock.filter((product) => {
     const key = product.category?.id;
@@ -39,8 +68,7 @@ export default function Home() {
   const isDistributor = isLoggedIn && (role === 'distributor' || role === 'admin');
   const [categories, setCategories] = useState([]);
   const [featured, setFeatured] = useState([]);
-  const [offers, setOffers] = useState([]);
-  const [loadingOffers, setLoadingOffers] = useState(true);
+  const [promoProducts, setPromoProducts] = useState({});
   const [loadingProducts, setLoadingProducts] = useState(true);
 
   useEffect(() => {
@@ -56,14 +84,17 @@ export default function Home() {
       })
       .catch(() => mounted && setFeatured([]))
       .finally(() => mounted && setLoadingProducts(false));
+    // Precio vigente de los productos que aparecen en las promociones.
     getProducts({ on_sale: 1, page: 1 })
       .then((data) => {
         if (!mounted) return;
-        const results = data.results ?? data;
-        setOffers(results.filter((product) => product.quantity > 0).slice(0, OFFERS_COUNT));
+        const bySku = {};
+        (data.results ?? data).forEach((product) => {
+          if (product.quantity > 0) bySku[product.sku] = product;
+        });
+        setPromoProducts(bySku);
       })
-      .catch(() => mounted && setOffers([]))
-      .finally(() => mounted && setLoadingOffers(false));
+      .catch(() => mounted && setPromoProducts({}));
     return () => {
       mounted = false;
     };
@@ -94,21 +125,13 @@ export default function Home() {
         </div>
       </section>
 
-      {(loadingOffers || offers.length > 0) && (
-        <section className="page-shell home-section home-offers" aria-labelledby="home-offers-title">
-          <div className="section-head">
-            <h2 id="home-offers-title">Ofertas de la semana</h2>
-            <Link to="/catalog?ofertas=1" className="section-link">Ver todas</Link>
-          </div>
-          <div className="product-grid featured-grid" data-testid="home-offers" aria-busy={loadingOffers}>
-            {loadingOffers
-              ? Array.from({ length: OFFERS_COUNT }).map((_, index) => (
-                <div key={index} className="catalog-skeleton-card skeleton" aria-hidden="true" />
-              ))
-              : offers.map((product) => <ProductCard key={product.id} product={product} />)}
-          </div>
-        </section>
-      )}
+      <ul className="page-shell home-promos" aria-label="Promociones">
+        {HOME_PROMOS.map((promo) => (
+          <li key={promo.id}>
+            <PromoCard promo={promo} product={promo.sku ? promoProducts[promo.sku] : null} />
+          </li>
+        ))}
+      </ul>
 
       <section className="page-shell home-section" aria-labelledby="home-categories-title">
         <div className="section-head">

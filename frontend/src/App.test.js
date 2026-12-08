@@ -300,33 +300,38 @@ test('home links each category to the filtered catalog and shows featured produc
   expect(screen.getByTestId('home-distributor-cta')).toBeInTheDocument();
 });
 
-test('home shows weekly offers with the regular price struck through', async () => {
-  const offer = {
+test('home promos show the live offer price and link to the product or the brand', async () => {
+  const kit = {
     ...sampleProduct,
     id: 11,
-    sku: 'SKU-11',
-    name: 'Batería en oferta',
-    price: 75000,
-    sale_price: 63990,
-    effective_price: 63990,
-    regular_price: 75000,
+    sku: 'PORT-DEMO-001',
+    name: 'Kit de frenos delanteros (pastillas y discos)',
+    price: 99990,
+    sale_price: 84990,
+    effective_price: 84990,
+    regular_price: 99990,
     on_sale: true,
-    discount_percent: 14,
+    discount_percent: 15,
   };
   getProducts.mockImplementation((params = {}) => Promise.resolve({
-    results: params.on_sale ? [offer] : [sampleProduct, offer],
+    results: params.on_sale ? [kit] : [sampleProduct, kit],
   }));
 
   renderWithRouter(<Home />);
 
-  const offers = await screen.findByTestId('home-offers');
-  expect(await within(offers).findByText('Batería en oferta')).toBeInTheDocument();
-  expect(within(offers).getByText('-14%')).toBeInTheDocument();
-  expect(within(offers).getByText('$75.000')).toBeInTheDocument();
-  expect(within(offers).getByText('$63.990')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Ver todas' })).toHaveAttribute('href', '/catalog?ofertas=1');
-  // Las ofertas no se repiten en destacados.
-  expect(screen.getAllByText('Batería en oferta')).toHaveLength(1);
+  const offerPromo = screen.getByTestId('home-promo-oferta-kit-frenos');
+  await waitFor(() => expect(offerPromo).toHaveAttribute('href', '/product/11'));
+  expect(within(offerPromo).getByText('$99.990')).toBeInTheDocument();
+  expect(within(offerPromo).getByText('$84.990')).toBeInTheDocument();
+  expect(within(offerPromo).getByText('-15%')).toBeInTheDocument();
+  expect(screen.getByTestId('home-promo-marca-bosch')).toHaveAttribute('href', '/catalog?q=Bosch');
+  // Sin oferta vigente, la liquidación enlaza a su búsqueda y no inventa un precio.
+  const clearance = screen.getByTestId('home-promo-liquidacion-kit-emergencia');
+  expect(clearance).toHaveAttribute('href', '/catalog?q=Michelin');
+  expect(within(clearance).queryByText(/\$/)).not.toBeInTheDocument();
+  // El producto promocionado no se repite en destacados.
+  expect(await screen.findByText('Filtro premium')).toBeInTheDocument();
+  expect(screen.queryByText(kit.name)).not.toBeInTheDocument();
 });
 
 test('product card sends logged-out visitors to the login page instead of calling the API', () => {
