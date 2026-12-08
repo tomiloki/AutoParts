@@ -86,9 +86,10 @@ Notas:
 ## Admin (requiere rol admin)
 - `GET /api/admin/metrics/`
 - `GET/POST/PATCH/DELETE /api/admin/products/`
+  - `is_active` indica si el producto está publicado. La tienda solo muestra y vende productos publicados y con categoría; publicar uno sin categoría responde `400`
   - `DELETE` responde `400` si el producto tiene pedidos asociados (se conserva el historial de ventas); para retirarlo del catálogo se deja su stock en 0.
   - `author` es de solo lectura: el backend guarda el usuario administrador que creó el producto.
-- `GET/POST/DELETE /api/admin/categories/`
+- `GET/POST /api/admin/categories/`, `PATCH/DELETE /api/admin/categories/{id}/`: el nombre no se puede repetir (sin distinguir mayúsculas). Al eliminar una categoría sus productos quedan sin categoría y ocultos; la respuesta indica cuántos en `hidden_products`
 - `GET/PATCH /api/admin/orders/`
 - `GET/PATCH /api/admin/payments/`
 - `GET/PATCH /api/admin/users/`

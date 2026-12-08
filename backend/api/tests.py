@@ -816,10 +816,88 @@ class EcommerceApiTests(APITestCase):
         self.assertEqual(payment.status, Payment.STATUS_PAID)
         self.assertEqual(order.status, Order.STATUS_COMPLETED)
 
-    def test_admin_cannot_delete_category_with_products(self):
+    def test_deleting_a_category_hides_its_products_until_they_get_a_new_one(self):
         self.authenticate("admin1")
         response = self.client.delete(f"/api/admin/categories/{self.category.id}/")
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["hidden_products"], 1)
+        self.assertFalse(Category.objects.filter(pk=self.category.pk).exists())
+
+        self.product.refresh_from_db()
+        self.assertIsNone(self.product.category)
+        self.assertFalse(self.product.is_active)
+        self.assertEqual(self.client.get("/api/products/").data["count"], 0)
+        self.assertEqual(self.client.get(f"/api/products/{self.product.id}/").status_code, status.HTTP_404_NOT_FOUND)
+        admin_list = self.client.get("/api/admin/products/")
+        self.assertEqual([item["id"] for item in admin_list.data["results"]], [self.product.id])
+
+        url = f"/api/admin/products/{self.product.id}/"
+        publish_without_category = self.client.patch(url, {"is_active": True}, format="json")
+        self.assertEqual(publish_without_category.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(publish_without_category.data["is_active"][0], "Asigna una categoría para publicar el producto.")
+
+        new_category = Category.objects.create(name="Discos")
+        republished = self.client.patch(url, {"category_id": new_category.id, "is_active": True}, format="json")
+        self.assertEqual(republished.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.get("/api/products/").data["count"], 1)
+
+    def test_hidden_products_cannot_be_bought(self):
+        self.authenticate("customer1")
+        added = self.client.post("/api/cart/", {"product_id": self.product.id, "quantity": 1}, format="json")
+        self.assertEqual(added.status_code, status.HTTP_201_CREATED)
+
+        Product.objects.filter(pk=self.product.pk).update(is_active=False)
+        order = self.client.post("/api/orders/", {}, format="json")
+        self.assertEqual(order.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("ya no está disponible", str(order.data))
+        self.assertFalse(Order.objects.exists())
+
+        again = self.client.post("/api/cart/", {"product_id": self.product.id, "quantity": 1}, format="json")
+        self.assertEqual(again.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("Este producto ya no está disponible.", str(again.data))
+
+    def test_home_promo_with_a_hidden_product_falls_back_to_its_link(self):
+        HomePromo.objects.create(kind="oferta", title="Con enlace", product=self.product, link="/catalog?q=ACME", position=1)
+        HomePromo.objects.create(kind="oferta", title="Sin enlace", product=self.product, position=2)
+        Product.objects.filter(pk=self.product.pk).update(is_active=False)
+
+        response = self.client.get("/api/home-promos/")
+        self.assertEqual([promo["title"] for promo in response.data], ["Con enlace"])
+        self.assertIsNone(response.data[0]["product"])
+
+    def test_bootstrap_leaves_some_products_out_of_stock_or_low(self):
+        # El fixture solo se carga en una base sin productos.
+        Product.objects.all().delete()
+        call_command("bootstrap_portfolio", stdout=StringIO())
+        out_of_stock = Product.objects.get(sku="AP-00014")
+        self.assertEqual(out_of_stock.quantity, 0)
+        self.assertEqual(Product.objects.get(sku="AP-00036").quantity, 2)
+
+        # Un segundo arranque no reabastece los productos de muestra ni pisa lo que cambió el admin.
+        Product.objects.filter(sku="AP-00036").update(quantity=40)
+        call_command("bootstrap_portfolio", stdout=StringIO())
+        self.assertEqual(Product.objects.get(sku="AP-00014").quantity, 0)
+        self.assertEqual(Product.objects.get(sku="AP-00036").quantity, 40)
+
+    def test_admin_renames_category_without_duplicating_names(self):
+        self.authenticate("admin1")
+        other = Category.objects.create(name="Embragues")
+
+        duplicate = self.client.post("/api/admin/categories/", {"name": f"  {self.category.name.upper()} "}, format="json")
+        self.assertEqual(duplicate.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(duplicate.data["name"][0], "Ya existe una categoría con ese nombre.")
+
+        clash = self.client.patch(f"/api/admin/categories/{other.id}/", {"name": self.category.name}, format="json")
+        self.assertEqual(clash.status_code, status.HTTP_400_BAD_REQUEST)
+
+        renamed = self.client.patch(f"/api/admin/categories/{other.id}/", {"name": " Embragues y cajas "}, format="json")
+        self.assertEqual(renamed.status_code, status.HTTP_200_OK)
+        other.refresh_from_db()
+        self.assertEqual(other.name, "Embragues y cajas")
+
+        # Guardar el mismo nombre no choca consigo misma.
+        same = self.client.patch(f"/api/admin/categories/{other.id}/", {"name": "Embragues y cajas"}, format="json")
+        self.assertEqual(same.status_code, status.HTTP_200_OK)
 
     def test_admin_can_update_user_activation_and_role(self):
         self.authenticate("admin1")

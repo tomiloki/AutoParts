@@ -9,7 +9,14 @@ import Navbar from "./components/Navbar";
 import ScrollToTop from "./components/ScrollToTop";
 import CheckoutSuccess from "./components/checkoutSuccess";
 import About from "./pages/about";
-import AdminDashboard from "./pages/adminDashboard";
+import AdminCategories from "./pages/admin/AdminCategories";
+import AdminCustomers from "./pages/admin/AdminCustomers";
+import AdminHomePromos from "./pages/admin/AdminHomePromos";
+import AdminLayout from "./pages/admin/AdminLayout";
+import AdminOrders from "./pages/admin/AdminOrders";
+import AdminProductForm from "./pages/admin/AdminProductForm";
+import AdminProducts from "./pages/admin/AdminProducts";
+import AdminSummary from "./pages/admin/AdminSummary";
 import Cart from "./pages/cart";
 import Catalog from "./pages/catalog";
 import Contact from "./pages/contact";
@@ -76,13 +83,26 @@ export default function App() {
               }
             />
             <Route
-              path="/admin-app"
+              path="/admin"
               element={
                 <ProtectedRoute allowedRoles={["admin"]}>
-                  <AdminDashboard />
+                  <AdminLayout />
                 </ProtectedRoute>
               }
-            />
+            >
+              <Route index element={<AdminSummary />} />
+              <Route path="pedidos" element={<AdminOrders />} />
+              <Route path="productos" element={<AdminProducts />} />
+              <Route path="productos/nuevo" element={<AdminProductForm />} />
+              <Route path="productos/:id" element={<AdminProductForm />} />
+              <Route path="categorias" element={<AdminCategories />} />
+              <Route path="ofertas" element={<Navigate to="/admin/productos?oferta=1" replace />} />
+              <Route path="portada" element={<AdminHomePromos />} />
+              <Route path="clientes" element={<AdminCustomers />} />
+              <Route path="*" element={<Navigate to="/admin" replace />} />
+            </Route>
+            {/* Dirección anterior del panel. */}
+            <Route path="/admin-app" element={<Navigate to="/admin" replace />} />
 
             <Route path="/checkout/success" element={<CheckoutSuccess />} />
             <Route path="/about" element={<About />} />

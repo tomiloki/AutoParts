@@ -1,6 +1,6 @@
 import api from "./api";
 
-// Las listas del backoffice se muestran completas: se recorren todas las paginas de la API.
+// Las listas de Administración se muestran completas: se recorren todas las paginas de la API.
 async function getAllPages(url, params = {}) {
   let page = 1;
   let items = [];
@@ -38,6 +38,11 @@ export const getAdminCategories = () => getAllPages("/admin/categories/");
 
 export const createAdminCategory = async (payload) => {
   const response = await api.post("/admin/categories/", payload);
+  return response.data;
+};
+
+export const updateAdminCategory = async (id, payload) => {
+  const response = await api.patch(`/admin/categories/${id}/`, payload);
   return response.data;
 };
 

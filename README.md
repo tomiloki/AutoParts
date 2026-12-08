@@ -1,6 +1,6 @@
 # AutoParts — E-commerce automotriz
 
-E-commerce full-stack de repuestos automotrices con canal minorista (B2C), canal para distribuidores (B2B) y backoffice de administración. Incluye pagos con Webpay en ambiente de integración.
+E-commerce full-stack de repuestos automotrices con canal minorista (B2C), canal para distribuidores (B2B) y panel de administración. Incluye pagos con Webpay en ambiente de integración.
 
 ![Inicio de AutoParts](docs/screenshots/home.jpg)
 
@@ -24,8 +24,8 @@ E-commerce full-stack de repuestos automotrices con canal minorista (B2C), canal
 - Control de acceso por rol: cliente (`customer`), distribuidor (`distributor`, con acceso al canal B2B y precios mayoristas) y administrador (`admin`).
 - Precios con IVA incluido para clientes finales y precios netos más IVA para distribuidores.
 - Fotos referenciales por categoría, de Wikimedia Commons con licencias libres ([créditos](docs/CREDITOS-IMAGENES.md)).
-- Alta de distribuidores con aprobación: el cliente envía los datos de su empresa (razón social, RUT validado con dígito verificador, giro, dirección y teléfono) al registrarse o desde la página Distribuidores, y compra como cliente hasta que un administrador revisa esos datos en el backoffice y aprueba la solicitud.
-- Backoffice para productos, categorías, promociones de portada, órdenes, pagos y usuarios, con métricas básicas.
+- Alta de distribuidores con aprobación: el cliente envía los datos de su empresa (razón social, RUT validado con dígito verificador, giro, dirección y teléfono) al registrarse o desde la página Distribuidores, y compra como cliente hasta que un administrador revisa esos datos en Administración > Clientes y aprueba la solicitud.
+- Panel de administración en `/admin` con menú lateral y una página por sección: Resumen (cifras y lo que está por revisar), Pedidos, Productos (búsqueda y filtros por categoría, estado, stock y oferta; formulario aparte con la marca como selector, el precio de oferta y si está publicado), Categorías (al eliminar una, sus productos quedan ocultos hasta que se les asigne otra), Portada (las tarjetas bajo el banner) y Clientes (solicitudes de distribuidor con los datos de la empresa).
 - Promociones de portada editables: tres espacios bajo el banner para empujar una oferta, una marca o una liquidación; si apuntan a un producto muestran su precio vigente.
 - Documentación de la API con OpenAPI (Swagger UI y ReDoc).
 - Logs estructurados en JSON y header `X-Request-ID` para trazar cada request.
@@ -33,8 +33,8 @@ E-commerce full-stack de repuestos automotrices con canal minorista (B2C), canal
 
 ## Estructura
 
-- `backend/`: API REST (autenticación, catálogo, carrito, órdenes, pagos y backoffice).
-- `frontend/`: aplicación React (tienda pública, canal B2B y backoffice).
+- `backend/`: API REST (autenticación, catálogo, carrito, órdenes, pagos y administración).
+- `frontend/`: aplicación React (tienda pública, canal B2B y panel de administración).
 - `docs/`: documentación de la API y capturas.
 
 ## Levantar en local (Docker)
@@ -82,9 +82,9 @@ docker compose exec backend python manage.py bootstrap_portfolio --reset-stock
 | Carrito | `GET/POST /api/cart/`, `PATCH/DELETE /api/cart/{id}/` |
 | Órdenes | `POST /api/orders/`, `GET /api/orders/{id}/`, `GET /api/orders/user/` |
 | Webpay | `POST /api/webpay/init/`, `POST /api/webpay/return/`, `POST /api/webpay/commit/` |
-| Backoffice | `/api/admin/metrics/`, `/api/admin/products/`, `/api/admin/categories/`, `/api/admin/orders/`, `/api/admin/payments/`, `/api/admin/users/`, `/api/admin/home-promos/` |
+| Administración | `/api/admin/metrics/`, `/api/admin/products/`, `/api/admin/categories/`, `/api/admin/orders/`, `/api/admin/payments/`, `/api/admin/users/`, `/api/admin/home-promos/` |
 
-El registro público permite crear cuentas de cliente o solicitar una cuenta de distribuidor con los datos de la empresa; un cliente ya registrado también puede pedirla desde la página Distribuidores. La solicitud queda pendiente hasta que un administrador la aprueba desde el backoffice; recién ahí se habilitan el canal B2B y los precios mayoristas, que el backend aplica al crear cada orden. Detalle completo en [docs/API.md](docs/API.md).
+El registro público permite crear cuentas de cliente o solicitar una cuenta de distribuidor con los datos de la empresa; un cliente ya registrado también puede pedirla desde la página Distribuidores. La solicitud queda pendiente hasta que un administrador la aprueba desde el panel de administración; recién ahí se habilitan el canal B2B y los precios mayoristas, que el backend aplica al crear cada orden. Detalle completo en [docs/API.md](docs/API.md).
 
 ## Pruebas
 

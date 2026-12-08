@@ -12,7 +12,7 @@ Ejemplos:
 
 ## Convencion de commits
 Formato sugerido (Conventional Commits):
-- `feat: agrega gestion de pedidos en backoffice`
+- `feat: agrega gestion de pedidos en administracion`
 - `fix: corrige refresh token en frontend`
 - `docs: actualiza guia de despliegue docker`
 

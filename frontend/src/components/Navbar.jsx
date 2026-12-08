@@ -19,7 +19,7 @@ export function activeNavKey(pathname, search) {
   if (pathname.startsWith('/distribuidores')) return 'distributors';
   if (pathname.startsWith('/about')) return 'about';
   if (pathname.startsWith('/contact')) return 'contact';
-  if (pathname.startsWith('/admin-app')) return 'admin';
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) return 'admin';
   return '';
 }
 
@@ -274,7 +274,7 @@ export default function Navbar() {
             <Link to="/about" {...navLinkProps('about')} data-testid="nav-about-link">Nosotros</Link>
             <Link to="/contact" {...navLinkProps('contact')} data-testid="nav-contact-link">Contacto</Link>
             {isLoggedIn && role === 'admin' && (
-              <Link to="/admin-app" {...navLinkProps('admin')} data-testid="nav-admin-link">Backoffice</Link>
+              <Link to="/admin" {...navLinkProps('admin')} data-testid="nav-admin-link">Administración</Link>
             )}
           </div>
         </div>

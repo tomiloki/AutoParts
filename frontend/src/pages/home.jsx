@@ -16,7 +16,7 @@ const FEATURED_COUNT = 5;
 
 const formatCLP = (value) => `$${Math.round(value).toLocaleString('es-CL')}`;
 
-// Hay tres espacios bajo el banner; el admin decide qué va en cada uno desde el backoffice.
+// Hay tres espacios bajo el banner; el admin decide qué va en cada uno desde Administración > Portada.
 const PROMO_SLOTS = 3;
 
 function PromoCard({ promo }) {

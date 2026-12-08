@@ -1,6 +1,6 @@
 ﻿# Frontend AutoParts
 
-Aplicacion React para experiencia publica (B2C), canal B2B y backoffice admin.
+Aplicacion React para experiencia publica (B2C), canal B2B y panel de administración.
 
 ## Requisitos
 - Node 20+
