@@ -4,9 +4,6 @@ import { toast } from 'react-toastify';
 import {
   getAdminCategories,
   getAdminHomePromos,
-  getAdminMetrics,
-  getAdminOrders,
-  getAdminPayments,
   getAdminProducts,
   getAdminUsers,
 } from '../../services/adminService';
@@ -15,7 +12,7 @@ export const ORDER_STATUSES = ['pendiente', 'pago_en_proceso', 'completado', 're
 export const PAYMENT_STATUSES = ['pendiente', 'iniciada', 'pagado', 'rechazado', 'reembolsado', 'reembolso_pendiente'];
 export const USER_ROLES = ['customer', 'distributor', 'admin'];
 
-// Bajo este stock un producto aparece como crítico (mismo umbral que /api/admin/metrics/).
+// Con este stock o menos un producto aparece como stock bajo.
 export const LOW_STOCK = 5;
 
 // Primer mensaje de validación que devuelve la API, sea cual sea el campo.
@@ -46,14 +43,12 @@ export function formatCLP(value) {
 
 const listOf = (data) => data?.results ?? data ?? [];
 
-// Datos que comparten todas las secciones de Administración. Se cargan una vez al entrar y
-// se recargan después de cada cambio, así cada página ve lo mismo que guardó la API.
+// Catálogo y clientes, que comparten las secciones de Administración. Se cargan una vez al entrar
+// y se recargan después de cada cambio, así cada página ve lo mismo que guardó la API. Pedidos,
+// pagos y ventas se piden aparte, por página y por período, porque crecen sin límite.
 export function useAdminData() {
   const [data, setData] = useState({
-    metrics: null,
     products: [],
-    orders: [],
-    payments: [],
     users: [],
     categories: [],
     promos: [],
@@ -63,20 +58,14 @@ export function useAdminData() {
 
   const reload = useCallback(async () => {
     try {
-      const [metrics, products, orders, payments, users, categories, promos] = await Promise.all([
-        getAdminMetrics(),
+      const [products, users, categories, promos] = await Promise.all([
         getAdminProducts(),
-        getAdminOrders(),
-        getAdminPayments(),
         getAdminUsers(),
         getAdminCategories(),
         getAdminHomePromos(),
       ]);
       setData({
-        metrics,
         products: listOf(products),
-        orders: listOf(orders),
-        payments: listOf(payments),
         users: listOf(users),
         categories: listOf(categories),
         promos: listOf(promos),
@@ -113,4 +102,37 @@ export function useAdminData() {
   );
 
   return { ...data, loading, loadError, reload, run };
+}
+
+export function formatCompactCLP(value) {
+  const compact = new Intl.NumberFormat('es-CL', { notation: 'compact', maximumFractionDigits: 1 });
+  return `$${compact.format(Number(value) || 0)}`;
+}
+
+export function formatDateTime(value) {
+  if (!value) return '-';
+  return new Intl.DateTimeFormat('es-CL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+}
+
+// Pide datos a la API cada vez que cambian los parámetros. Mientras recarga deja visible lo
+// anterior (loading con data) en vez de vaciar la tabla.
+export function useAdminRequest(fetcher, params) {
+  const key = JSON.stringify(params);
+  const [state, setState] = useState({ data: null, error: '', loading: true });
+
+  const load = useCallback(async () => {
+    setState((prev) => ({ ...prev, loading: true }));
+    try {
+      const data = await fetcher(JSON.parse(key));
+      setState({ data, error: '', loading: false });
+    } catch (err) {
+      setState((prev) => ({ ...prev, error: firstApiError(err, 'No fue posible cargar los datos.'), loading: false }));
+    }
+  }, [fetcher, key]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  return { ...state, reload: load };
 }

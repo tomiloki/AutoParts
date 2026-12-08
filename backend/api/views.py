@@ -1,21 +1,26 @@
 import logging
-from decimal import Decimal
+from datetime import date
 
 from django.db import connection, transaction
-from django.db.models import F, Q, Sum
+from django.db.models import F, Q
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from .admin_reports import PERIODS, sales_report
 from .models import CartItem, Category, DistributorApplication, HomePromo, Order, OrderItem, Payment, Product, User
 from .permissions import IsAdminRole
 from .services import expire_stale_orders, has_b2b_pricing, unit_price_for
 from .serializers import save_distributor_application
 from .throttling import SpanishThrottleMixin
+from .webpay_views import refund_transaction
 from .serializers import (
     CartItemSerializer,
     CategorySerializer,
@@ -23,7 +28,9 @@ from .serializers import (
     DistributorApplicationSerializer,
     HomePromoAdminSerializer,
     HomePromoSerializer,
-    OrderAdminSerializer,
+    UNPAID_ORDER_STATUSES,
+    OrderAdminDetailSerializer,
+    OrderAdminListSerializer,
     OrderSerializer,
     PaymentAdminSerializer,
     ProductAdminSerializer,
@@ -380,86 +387,178 @@ class AdminProductViewSet(viewsets.ModelViewSet):
         return super().destroy(request, *args, **kwargs)
 
 
-class AdminOrderViewSet(viewsets.ModelViewSet):
-    queryset = Order.objects.select_related("user").prefetch_related("items__product").all().order_by("-created_at")
-    serializer_class = OrderAdminSerializer
+class AdminPagination(PageNumberPagination):
+    page_size = 20
+
+
+def _parse_date(value, field):
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        raise ValidationError({field: "Fecha inválida. Usa el formato AAAA-MM-DD."})
+
+
+def _customer_search(term, prefix):
+    """Busca por nombre de usuario, correo, nombre o empresa del cliente."""
+    lookups = [
+        "username__icontains",
+        "email__icontains",
+        "first_name__icontains",
+        "last_name__icontains",
+        "distributor_application__business_name__icontains",
+    ]
+    query = Q()
+    for lookup in lookups:
+        query |= Q(**{f"{prefix}{lookup}": term})
+    return query
+
+
+def _search_query(raw, id_field, user_prefix):
+    """"#12" busca solo el pedido 12; "12" busca ese pedido o clientes con 12 en sus datos."""
+    term = (raw or "").strip()
+    if not term:
+        return None
+    by_number = term.startswith("#")
+    term = term.lstrip("#").strip()
+    if not term:
+        return None
+    if by_number:
+        return Q(**{id_field: int(term)}) if term.isdigit() else Q(pk__in=[])
+    query = _customer_search(term, user_prefix)
+    if term.isdigit():
+        query |= Q(**{id_field: int(term)})
+    return query
+
+
+class AdminOrderViewSet(viewsets.ReadOnlyModelViewSet):
+    """Pedidos de la tienda. El estado lo mueve el pago con Webpay; Administración solo puede
+    cancelar un pedido que no se ha pagado y reintentar un reembolso que Transbank no aceptó."""
+
     permission_classes = [IsAuthenticated, IsAdminRole]
-    http_method_names = ["get", "patch", "head", "options"]
+    pagination_class = AdminPagination
+
+    def get_serializer_class(self):
+        return OrderAdminListSerializer if self.action == "list" else OrderAdminDetailSerializer
+
+    def get_queryset(self):
+        queryset = (
+            Order.objects.select_related("user__distributor_application", "payment")
+            .prefetch_related("items__product")
+            .order_by("-created_at", "-id")
+        )
+        if self.action != "list":
+            return queryset
+
+        params = self.request.query_params
+        order_status = params.get("status")
+        if order_status:
+            if order_status not in dict(Order.STATUS_CHOICES):
+                raise ValidationError({"status": "Estado de pedido inválido."})
+            queryset = queryset.filter(status=order_status)
+
+        segment = params.get("segment")
+        if segment:
+            if segment not in {"b2c", "b2b"}:
+                raise ValidationError({"segment": "Usa b2c o b2b."})
+            queryset = queryset.filter(prices_include_tax=segment == "b2c")
+
+        if params.get("date_from"):
+            queryset = queryset.filter(created_at__date__gte=_parse_date(params["date_from"], "date_from"))
+        if params.get("date_to"):
+            queryset = queryset.filter(created_at__date__lte=_parse_date(params["date_to"], "date_to"))
+
+        query = _search_query(params.get("q"), "id", "user__")
+        return queryset.filter(query) if query is not None else queryset
 
     def list(self, request, *args, **kwargs):
         expire_stale_orders()
         return super().list(request, *args, **kwargs)
 
-    def partial_update(self, request, *args, **kwargs):
-        order = self.get_object()
-        new_status = request.data.get("status")
-        valid_statuses = {choice[0] for choice in Order.STATUS_CHOICES}
-        if new_status not in valid_statuses:
-            return Response(
-                {"detail": "Estado de pedido inválido."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        order.status = new_status
-        order.save(update_fields=["status"])
-        serializer = self.get_serializer(order)
-        return Response(serializer.data)
-
-
-class AdminPaymentViewSet(viewsets.ModelViewSet):
-    queryset = Payment.objects.select_related("order__user").all().order_by("-id")
-    serializer_class = PaymentAdminSerializer
-    permission_classes = [IsAuthenticated, IsAdminRole]
-    http_method_names = ["get", "patch", "head", "options"]
-
-    def list(self, request, *args, **kwargs):
+    def retrieve(self, request, *args, **kwargs):
         expire_stale_orders()
-        return super().list(request, *args, **kwargs)
+        return super().retrieve(request, *args, **kwargs)
 
-    def partial_update(self, request, *args, **kwargs):
-        payment = self.get_object()
-        new_status = request.data.get("status")
-        valid_statuses = {choice[0] for choice in Payment.STATUS_CHOICES}
+    def _detail(self, order_id):
+        return Response(OrderAdminDetailSerializer(self.get_queryset().get(pk=order_id)).data)
 
-        if new_status not in valid_statuses:
-            return Response(
-                {"detail": "Estado de pago inválido."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        payment.status = new_status
-        if new_status == Payment.STATUS_PAID:
-            payment.paid_at = timezone.now()
-            payment.order.status = Order.STATUS_COMPLETED
-        elif new_status in {Payment.STATUS_REJECTED, Payment.STATUS_REFUNDED, Payment.STATUS_REFUND_PENDING}:
-            payment.paid_at = None
-            payment.order.status = Order.STATUS_REJECTED
-        elif new_status == Payment.STATUS_INITIATED:
-            payment.paid_at = None
-            payment.order.status = Order.STATUS_PAYMENT_IN_PROGRESS
-        else:
-            payment.paid_at = None
-            payment.order.status = Order.STATUS_PENDING
-
-        payment.save(update_fields=["status", "paid_at"])
-        payment.order.save(update_fields=["status"])
-
+    def _log(self, request, event, order, **extra):
         logger.info(
-            "Admin updated payment status",
+            "Admin order action",
             extra={
-                "event": "admin_payment_status_updated",
-                "payment_id": payment.id,
-                "order_id": payment.order_id,
+                "event": event,
+                "order_id": order.id,
                 "user_id": request.user.id,
                 "role": request.user.role,
-                "status_code": status.HTTP_200_OK,
                 "path": request.path,
                 "method": request.method,
+                **extra,
             },
         )
 
-        serializer = self.get_serializer(payment)
-        return Response(serializer.data)
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        expire_stale_orders()
+        with transaction.atomic():
+            order = get_object_or_404(Order.objects.select_for_update(), pk=pk)
+            if order.status not in UNPAID_ORDER_STATUSES:
+                return Response(
+                    {"detail": "Solo se pueden cancelar pedidos que todavía no se pagan."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            order.status = Order.STATUS_CANCELLED
+            order.save(update_fields=["status"])
+            # Si el cliente igual termina de pagar en Webpay, el commit ve el pedido cancelado y
+            # reembolsa el cobro (igual que con un pedido vencido).
+            Payment.objects.filter(
+                order=order,
+                status__in=[Payment.STATUS_PENDING, Payment.STATUS_INITIATED],
+            ).update(status=Payment.STATUS_REJECTED)
+        self._log(request, "admin_order_cancelled", order)
+        return self._detail(order.id)
+
+    @action(detail=True, methods=["post"], url_path="retry-refund")
+    def retry_refund(self, request, pk=None):
+        order = self.get_object()
+        payment = getattr(order, "payment", None)
+        if not payment or payment.status != Payment.STATUS_REFUND_PENDING:
+            return Response(
+                {"detail": "Este pedido no tiene un reembolso pendiente."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not refund_transaction(payment.token_ws, int(payment.amount)):
+            self._log(request, "admin_refund_retry_failed", order, payment_id=payment.id)
+            return Response(
+                {"detail": "Transbank no aceptó el reembolso. Vuelve a intentarlo más tarde."},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+        payment.status = Payment.STATUS_REFUNDED
+        payment.save(update_fields=["status"])
+        self._log(request, "admin_refund_retried", order, payment_id=payment.id)
+        return self._detail(order.id)
+
+
+class AdminPaymentViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = PaymentAdminSerializer
+    permission_classes = [IsAuthenticated, IsAdminRole]
+    pagination_class = AdminPagination
+
+    def get_queryset(self):
+        queryset = Payment.objects.select_related("order__user__distributor_application").order_by(
+            "-order__created_at", "-id"
+        )
+        params = self.request.query_params
+        payment_status = params.get("status")
+        if payment_status:
+            if payment_status not in dict(Payment.STATUS_CHOICES):
+                raise ValidationError({"status": "Estado de pago inválido."})
+            queryset = queryset.filter(status=payment_status)
+
+        query = _search_query(params.get("q"), "order_id", "order__user__")
+        return queryset.filter(query) if query is not None else queryset
+
+    def list(self, request, *args, **kwargs):
+        expire_stale_orders()
+        return super().list(request, *args, **kwargs)
 
 
 class AdminUserViewSet(viewsets.ModelViewSet):
@@ -525,21 +624,19 @@ class AdminUserViewSet(viewsets.ModelViewSet):
 
 
 class AdminMetricsView(APIView):
+    """Ventas del período (7, 30 o 90 días) comparadas con el período anterior de igual largo."""
+
     permission_classes = [IsAuthenticated, IsAdminRole]
 
     def get(self, request):
         expire_stale_orders()
-        paid_total = Payment.objects.filter(status=Payment.STATUS_PAID).aggregate(total=Sum("amount"))["total"]
-        metrics = {
-            "orders_total": Order.objects.count(),
-            "orders_pending": Order.objects.filter(status=Order.STATUS_PENDING).count(),
-            "orders_completed": Order.objects.filter(status=Order.STATUS_COMPLETED).count(),
-            "users_total": User.objects.count(),
-            "products_total": Product.objects.count(),
-            "stock_critical": Product.objects.filter(quantity__lte=5).count(),
-            "revenue_paid": float(paid_total or Decimal("0")),
-        }
-        return Response(metrics)
+        try:
+            days = int(request.query_params.get("days", 30))
+        except ValueError:
+            days = None
+        if days not in PERIODS:
+            raise ValidationError({"days": "Elige un período de 7, 30 o 90 días."})
+        return Response(sales_report(days))
 
 
 class HealthCheckView(APIView):

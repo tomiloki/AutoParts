@@ -1,7 +1,7 @@
 import os
 import subprocess
 import sys
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 from io import StringIO
 from unittest.mock import Mock, patch
@@ -28,7 +28,7 @@ from .models import (
     Product,
     User,
 )
-from .services import compute_total_with_tax, expire_stale_orders
+from .services import compute_order_amounts, compute_total_with_tax, expire_stale_orders
 
 
 COMPANY = {
@@ -786,35 +786,197 @@ class EcommerceApiTests(APITestCase):
         deprecated_response = self.client.post("/api/payments/", {}, format="json")
         self.assertEqual(deprecated_response.status_code, status.HTTP_410_GONE)
 
-    def test_admin_can_list_and_update_payments(self):
-        order = Order.objects.create(user=self.customer, status=Order.STATUS_PENDING)
-        payment = Payment.objects.create(
-            order=order,
-            amount=Decimal("11900"),
-            method="webpay",
-            status=Payment.STATUS_INITIATED,
-            token_ws="token-admin-payment",
-        )
+    def _order(self, user, quantity=1, price="10000", order_status=Order.STATUS_PENDING, days_ago=0,
+               payment_status=None, token=None):
+        """Pedido de prueba. Con payment_status "pagado" queda pagado en el mismo momento."""
+        order = Order.objects.create(user=user, status=order_status, prices_include_tax=user.role == "customer")
+        OrderItem.objects.create(order=order, product=self.product, quantity=quantity, price=Decimal(price))
+        # Ahora mismo (o N días atrás): un pedido sin pagar más antiguo que una hora se vencería.
+        placed_at = timezone.now() - timedelta(days=days_ago)
+        Order.objects.filter(pk=order.pk).update(created_at=placed_at)
+        if payment_status:
+            Payment.objects.create(
+                order=order,
+                amount=compute_order_amounts(order)["total"],
+                method="webpay",
+                status=payment_status,
+                paid_at=placed_at if payment_status == Payment.STATUS_PAID else None,
+                token_ws=token or f"token-{order.id}",
+            )
+        order.refresh_from_db()
+        return order
+
+    def test_admin_lists_payments_with_filters_and_cannot_edit_them(self):
+        paid = self._order(self.customer, order_status=Order.STATUS_COMPLETED, payment_status=Payment.STATUS_PAID)
+        self._order(self.distributor, payment_status=Payment.STATUS_INITIATED)
 
         self.authenticate("admin1")
+        listed = self.client.get("/api/admin/payments/").data
+        self.assertEqual(listed["count"], 2)
+        self.assertEqual([item["customer"]["username"] for item in listed["results"]], ["dist1", "customer1"])
 
-        list_response = self.client.get("/api/admin/payments/")
-        self.assertEqual(list_response.status_code, status.HTTP_200_OK)
-        listed = list_response.data["results"]
-        self.assertGreaterEqual(len(listed), 1)
-        self.assertTrue(any(item["id"] == payment.id for item in listed))
+        only_paid = self.client.get("/api/admin/payments/", {"status": Payment.STATUS_PAID}).data["results"]
+        self.assertEqual([item["order_id"] for item in only_paid], [paid.id])
+        by_order = self.client.get("/api/admin/payments/", {"q": f"#{paid.id}"}).data["results"]
+        self.assertEqual([item["order_id"] for item in by_order], [paid.id])
+        self.assertEqual(self.client.get("/api/admin/payments/", {"status": "x"}).status_code, status.HTTP_400_BAD_REQUEST)
 
-        patch_response = self.client.patch(
-            f"/api/admin/payments/{payment.id}/",
-            {"status": Payment.STATUS_PAID},
-            format="json",
+        # El estado lo mueve Webpay: no hay edición manual que marque como pagado algo sin cobrar.
+        payment = Payment.objects.get(order=paid)
+        response = self.client.patch(f"/api/admin/payments/{payment.id}/", {"status": "pagado"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
+    def test_admin_orders_filter_by_status_segment_dates_and_customer(self):
+        DistributorApplication.objects.create(user=self.distributor, **COMPANY)
+        pending = self._order(self.customer, quantity=2)
+        completed = self._order(
+            self.distributor, order_status=Order.STATUS_COMPLETED, payment_status=Payment.STATUS_PAID
         )
-        self.assertEqual(patch_response.status_code, status.HTTP_200_OK)
+        old = self._order(self.customer, order_status=Order.STATUS_CANCELLED, days_ago=10)
 
-        payment.refresh_from_db()
-        order.refresh_from_db()
-        self.assertEqual(payment.status, Payment.STATUS_PAID)
-        self.assertEqual(order.status, Order.STATUS_COMPLETED)
+        self.client.credentials()
+        self.authenticate("customer1")
+        self.assertEqual(self.client.get("/api/admin/orders/").status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.credentials()
+        self.authenticate("admin1")
+
+        def ids(**params):
+            response = self.client.get("/api/admin/orders/", params)
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+            return [item["id"] for item in response.data["results"]]
+
+        self.assertEqual(ids(), [completed.id, pending.id, old.id])
+        self.assertEqual(ids(status=Order.STATUS_COMPLETED), [completed.id])
+        self.assertEqual(ids(segment="b2b"), [completed.id])
+        self.assertEqual(ids(segment="b2c"), [pending.id, old.id])
+        self.assertEqual(ids(q="Repuestos del Sur"), [completed.id])
+        self.assertEqual(ids(q="customer@"), [pending.id, old.id])
+        self.assertEqual(ids(q=f"#{old.id}"), [old.id])
+        self.assertEqual(ids(date_from=timezone.localdate().isoformat()), [completed.id, pending.id])
+        self.assertEqual(ids(date_to=(timezone.localdate() - timedelta(days=5)).isoformat()), [old.id])
+
+        row = self.client.get("/api/admin/orders/", {"status": Order.STATUS_PENDING}).data["results"][0]
+        self.assertEqual(row["customer"]["name"], "customer1")
+        self.assertEqual(row["segment"], "b2c")
+        self.assertEqual(row["units"], 2)
+        self.assertEqual(row["total"], 20000.0)
+        self.assertIsNone(row["payment_status"])
+        company_row = self.client.get("/api/admin/orders/", {"segment": "b2b"}).data["results"][0]
+        self.assertEqual(company_row["customer"]["company"], COMPANY["business_name"])
+
+        self.assertEqual(self.client.get("/api/admin/orders/", {"status": "x"}).status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.client.get("/api/admin/orders/", {"segment": "x"}).status_code, status.HTTP_400_BAD_REQUEST)
+        bad_date = self.client.get("/api/admin/orders/", {"date_from": "08-12-2026"})
+        self.assertEqual(bad_date.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("date_from", bad_date.data)
+
+    def test_admin_orders_are_paginated_by_twenty(self):
+        for _ in range(21):
+            self._order(self.customer)
+        self.authenticate("admin1")
+        first = self.client.get("/api/admin/orders/").data
+        self.assertEqual(first["count"], 21)
+        self.assertEqual(len(first["results"]), 20)
+        self.assertEqual(len(self.client.get("/api/admin/orders/", {"page": 2}).data["results"]), 1)
+
+    def test_admin_order_detail_and_cancel_only_while_unpaid(self):
+        order = self._order(self.distributor, quantity=3, payment_status=Payment.STATUS_INITIATED)
+        Order.objects.filter(pk=order.pk).update(status=Order.STATUS_PAYMENT_IN_PROGRESS, created_at=timezone.now())
+
+        self.authenticate("admin1")
+        detail = self.client.get(f"/api/admin/orders/{order.id}/").data
+        self.assertEqual(detail["actions"], ["cancel"])
+        self.assertEqual(detail["items"][0]["name"], "Disco de freno")
+        self.assertEqual(detail["items"][0]["subtotal"], 30000.0)
+        self.assertEqual(detail["net_amount"], 30000.0)
+        self.assertEqual(detail["tax_amount"], 5700.0)
+        self.assertEqual(detail["total"], 35700.0)
+        self.assertEqual(detail["payment"]["status"], Payment.STATUS_INITIATED)
+
+        self.assertEqual(
+            self.client.patch(f"/api/admin/orders/{order.id}/", {"status": "completado"}, format="json").status_code,
+            status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
+        cancelled = self.client.post(f"/api/admin/orders/{order.id}/cancel/")
+        self.assertEqual(cancelled.status_code, status.HTTP_200_OK)
+        self.assertEqual(cancelled.data["status"], Order.STATUS_CANCELLED)
+        self.assertEqual(cancelled.data["payment"]["status"], Payment.STATUS_REJECTED)
+        self.assertEqual(cancelled.data["actions"], [])
+
+        again = self.client.post(f"/api/admin/orders/{order.id}/cancel/")
+        self.assertEqual(again.status_code, status.HTTP_400_BAD_REQUEST)
+        paid = self._order(self.customer, order_status=Order.STATUS_COMPLETED, payment_status=Payment.STATUS_PAID)
+        self.assertEqual(self.client.post(f"/api/admin/orders/{paid.id}/cancel/").status_code, status.HTTP_400_BAD_REQUEST)
+        paid.refresh_from_db()
+        self.assertEqual(paid.status, Order.STATUS_COMPLETED)
+
+    @patch("api.views.refund_transaction")
+    def test_admin_retries_a_refund_transbank_did_not_accept(self, mock_refund):
+        order = self._order(
+            self.customer,
+            order_status=Order.STATUS_REJECTED,
+            payment_status=Payment.STATUS_REFUND_PENDING,
+            token="token-reembolso",
+        )
+        self.authenticate("admin1")
+        self.assertEqual(self.client.get(f"/api/admin/orders/{order.id}/").data["actions"], ["retry_refund"])
+
+        mock_refund.return_value = False
+        failed = self.client.post(f"/api/admin/orders/{order.id}/retry-refund/")
+        self.assertEqual(failed.status_code, status.HTTP_502_BAD_GATEWAY)
+        self.assertEqual(Payment.objects.get(order=order).status, Payment.STATUS_REFUND_PENDING)
+
+        mock_refund.return_value = True
+        refunded = self.client.post(f"/api/admin/orders/{order.id}/retry-refund/")
+        self.assertEqual(refunded.status_code, status.HTTP_200_OK)
+        mock_refund.assert_called_with("token-reembolso", 10000)
+        self.assertEqual(refunded.data["payment"]["status"], Payment.STATUS_REFUNDED)
+        self.assertEqual(refunded.data["actions"], [])
+
+        self.assertEqual(
+            self.client.post(f"/api/admin/orders/{order.id}/retry-refund/").status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+
+    def test_admin_metrics_compare_the_period_with_the_previous_one(self):
+        paid = {"order_status": Order.STATUS_COMPLETED, "payment_status": Payment.STATUS_PAID}
+        self._order(self.customer, quantity=2, **paid)
+        self._order(self.distributor, quantity=1, days_ago=3, **paid)
+        self._order(self.customer, quantity=1, price="5000", days_ago=10, **paid)
+        self._order(self.customer, quantity=1, order_status=Order.STATUS_REJECTED,
+                    payment_status=Payment.STATUS_REJECTED)
+        Order.objects.create(user=self.customer, status=Order.STATUS_PENDING)
+        self._order(self.customer, order_status=Order.STATUS_REJECTED, payment_status=Payment.STATUS_REFUND_PENDING)
+
+        self.authenticate("admin1")
+        response = self.client.get("/api/admin/metrics/", {"days": 7})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.data
+
+        self.assertEqual(data["period"]["days"], 7)
+        self.assertEqual(data["current"]["revenue"], 31900)
+        self.assertEqual(data["current"]["orders"], 2)
+        self.assertEqual(data["current"]["average_ticket"], 15950)
+        self.assertEqual(data["current"]["b2c"], {"revenue": 20000, "orders": 1})
+        self.assertEqual(data["current"]["b2b"], {"revenue": 11900, "orders": 1})
+        self.assertEqual(data["previous"]["revenue"], 5000)
+        self.assertEqual(data["previous"]["orders"], 1)
+
+        self.assertEqual(len(data["daily"]), 7)
+        self.assertEqual(data["daily"][-1], {"date": timezone.localdate().isoformat(), "revenue": 20000, "orders": 1})
+        self.assertEqual(data["daily"][-4]["revenue"], 11900)
+        self.assertEqual(sum(day["orders"] for day in data["daily"]), 2)
+
+        # El distribuidor pagó precio neto: en el ranking cuenta con IVA, igual que el cliente final.
+        self.assertEqual(data["top_products"], [
+            {"id": self.product.id, "name": "Disco de freno", "sku": "SKU-001", "units": 3, "revenue": 31900},
+        ])
+        self.assertEqual(data["pending"], {"orders_awaiting_payment": 1, "refunds_pending": 1})
+
+        self.assertEqual(self.client.get("/api/admin/metrics/", {"days": 15}).status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.client.get("/api/admin/metrics/").data["period"]["days"], 30)
 
     def test_deleting_a_category_hides_its_products_until_they_get_a_new_one(self):
         self.authenticate("admin1")
@@ -878,6 +1040,30 @@ class EcommerceApiTests(APITestCase):
         call_command("bootstrap_portfolio", stdout=StringIO())
         self.assertEqual(Product.objects.get(sku="AP-00014").quantity, 0)
         self.assertEqual(Product.objects.get(sku="AP-00036").quantity, 40)
+
+    def test_bootstrap_creates_the_demo_order_history_once(self):
+        Product.objects.all().delete()
+        call_command("bootstrap_portfolio", stdout=StringIO())
+
+        demo_payments = Payment.objects.filter(token_ws__startswith="demo-")
+        paid = demo_payments.filter(status=Payment.STATUS_PAID)
+        self.assertGreater(paid.count(), 100)
+        self.assertFalse(paid.filter(paid_at__isnull=True).exists())
+        self.assertTrue(paid.filter(order__prices_include_tax=False).exists())
+        self.assertFalse(
+            Order.objects.filter(payment__in=paid).exclude(status=Order.STATUS_COMPLETED).exists()
+        )
+        oldest = Order.objects.filter(payment__in=demo_payments).order_by("created_at").first()
+        self.assertGreaterEqual(oldest.created_at.date(), timezone.localdate() - timedelta(days=181))
+
+        total = demo_payments.count()
+        call_command("bootstrap_portfolio", "--demo-orders", stdout=StringIO())
+        self.assertEqual(Payment.objects.filter(token_ws__startswith="demo-").count(), total)
+
+        self.authenticate("admin1")
+        report = self.client.get("/api/admin/metrics/", {"days": 90}).data
+        self.assertGreater(report["current"]["revenue"], 0)
+        self.assertEqual(len(report["top_products"]), 5)
 
     def test_admin_renames_category_without_duplicating_names(self):
         self.authenticate("admin1")

@@ -13,6 +13,7 @@ import AdminCategories from "./pages/admin/AdminCategories";
 import AdminCustomers from "./pages/admin/AdminCustomers";
 import AdminHomePromos from "./pages/admin/AdminHomePromos";
 import AdminLayout from "./pages/admin/AdminLayout";
+import AdminOrderDetail from "./pages/admin/AdminOrderDetail";
 import AdminOrders from "./pages/admin/AdminOrders";
 import AdminProductForm from "./pages/admin/AdminProductForm";
 import AdminProducts from "./pages/admin/AdminProducts";
@@ -92,6 +93,7 @@ export default function App() {
             >
               <Route index element={<AdminSummary />} />
               <Route path="pedidos" element={<AdminOrders />} />
+              <Route path="pedidos/:id" element={<AdminOrderDetail />} />
               <Route path="productos" element={<AdminProducts />} />
               <Route path="productos/nuevo" element={<AdminProductForm />} />
               <Route path="productos/:id" element={<AdminProductForm />} />

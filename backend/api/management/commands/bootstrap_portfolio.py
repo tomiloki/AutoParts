@@ -1,11 +1,16 @@
 import os
+import random
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core.files.storage import default_storage
 from django.core.management import BaseCommand, call_command
+from django.db import transaction
+from django.utils import timezone
 
-from api.models import Category, HomePromo, Product
+from api.models import Category, HomePromo, Order, OrderItem, Payment, Product
+from api.services import compute_order_amounts, has_b2b_pricing, unit_price_for
 
 
 class Command(BaseCommand):
@@ -27,6 +32,11 @@ class Command(BaseCommand):
             action="store_true",
             help="Reasigna stock demo en todo el catalogo (no solo agotados).",
         )
+        parser.add_argument(
+            "--demo-orders",
+            action="store_true",
+            help="Crea el historial de pedidos demo aunque el catalogo ya existiera.",
+        )
 
     def handle(self, *args, **options):
         self.stdout.write(self.style.NOTICE("Iniciando bootstrap de portafolio..."))
@@ -43,6 +53,8 @@ class Command(BaseCommand):
         if fixture_loaded:
             self._apply_stock_showcase()
         self._ensure_demo_users(force_passwords=options["force_passwords"])
+        if fixture_loaded or options["demo_orders"]:
+            self._ensure_demo_orders()
         self.stdout.write(self.style.SUCCESS("Bootstrap completado correctamente."))
 
     def _load_products_fixture(self):
@@ -246,3 +258,101 @@ class Command(BaseCommand):
             self.stdout.write(f"Stock demo reseteado en {updated_count} productos.")
         else:
             self.stdout.write(f"Stock demo ajustado en {updated_count} productos.")
+
+    # Historial de pedidos para que el Resumen de Administración tenga ventas que mostrar.
+    DEMO_ORDER_DAYS = 180
+    DEMO_TOKEN_PREFIX = "demo-"
+
+    def _ensure_demo_orders(self):
+        """Pedidos de los clientes demo en los últimos 180 días, siempre los mismos (semilla fija).
+
+        Los pagos demo llevan un token "demo-<id>" para no repetirlos y no se cobran en Webpay. No
+        descuentan stock: son historia, no compras nuevas.
+        """
+        if Payment.objects.filter(token_ws__startswith=self.DEMO_TOKEN_PREFIX).exists():
+            self.stdout.write("Pedidos demo omitidos: ya existen.")
+            return
+
+        User = get_user_model()
+        customers = list(User.objects.filter(username__in=["cliente_demo", "cliente_qa"], role="customer"))
+        distributors = list(User.objects.filter(username__in=["dist_demo", "dist_qa"], role="distributor"))
+        products = list(Product.objects.filter(is_active=True, category__isnull=False).order_by("id"))
+        if not customers or not distributors or not products:
+            self.stdout.write("Pedidos demo omitidos: faltan clientes o productos demo.")
+            return
+
+        rng = random.Random(20241)
+        # Unos pocos productos se venden mucho más que el resto, como en una tienda real.
+        rng.shuffle(products)
+        weights = [1 / (rank + 2) for rank in range(len(products))]
+        now = timezone.now()
+        today = timezone.localdate()
+        created = 0
+
+        with transaction.atomic():
+            for days_ago in range(self.DEMO_ORDER_DAYS, -1, -1):
+                day = today - timedelta(days=days_ago)
+                # Las ventas crecen de a poco en el semestre y bajan el fin de semana.
+                expected = 1.0 + 2.2 * (1 - days_ago / self.DEMO_ORDER_DAYS)
+                if day.weekday() >= 5:
+                    expected *= 0.55
+                orders_today = sum(rng.random() < expected / 5 for _ in range(5))
+                for _ in range(orders_today):
+                    placed_at = timezone.make_aware(
+                        datetime.combine(day, time(rng.randint(9, 21), rng.randint(0, 59)))
+                    )
+                    if placed_at >= now:
+                        continue
+                    is_b2b = rng.random() < 0.3
+                    user = rng.choice(distributors if is_b2b else customers)
+                    self._create_demo_order(rng, user, products, weights, placed_at, is_b2b)
+                    created += 1
+
+        self.stdout.write(self.style.SUCCESS(f"Pedidos demo creados: {created}."))
+
+    @staticmethod
+    def _demo_quantity(rng, product, is_b2b):
+        """Un taller compra varias unidades de lo barato y pocas de lo caro; un cliente final, casi siempre una."""
+        expensive = product.current_price >= 100000
+        if is_b2b:
+            return rng.choice([1, 1, 2, 2, 3] if expensive else [2, 2, 3, 4, 6])
+        return rng.choice([1] if expensive else [1, 1, 1, 2, 2, 4])
+
+    def _create_demo_order(self, rng, user, products, weights, placed_at, is_b2b):
+        order = Order.objects.create(user=user, prices_include_tax=not has_b2b_pricing(user))
+        chosen = []
+        for product in rng.choices(products, weights=weights, k=rng.choice([1, 1, 1, 2, 2, 3])):
+            if product not in chosen:
+                chosen.append(product)
+        for product in chosen:
+            OrderItem.objects.create(
+                order=order,
+                product=product,
+                quantity=self._demo_quantity(rng, product, is_b2b),
+                price=unit_price_for(product, user),
+            )
+
+        outcome = rng.random()
+        paid_at = None
+        if outcome < 0.86:
+            order_status, payment_status = Order.STATUS_COMPLETED, Payment.STATUS_PAID
+            paid_at = placed_at + timedelta(minutes=rng.randint(1, 12))
+        elif outcome < 0.94:
+            # Pedido abandonado: venció sin pagarse.
+            order_status, payment_status = Order.STATUS_CANCELLED, Payment.STATUS_REJECTED
+        elif outcome < 0.98:
+            order_status, payment_status = Order.STATUS_REJECTED, Payment.STATUS_REJECTED
+        else:
+            # Se cobró, pero faltó stock al confirmar y el cobro se devolvió.
+            order_status, payment_status = Order.STATUS_REJECTED, Payment.STATUS_REFUNDED
+
+        Payment.objects.create(
+            order=order,
+            amount=compute_order_amounts(order)["total"],
+            method="webpay",
+            status=payment_status,
+            paid_at=paid_at,
+            token_ws=f"{self.DEMO_TOKEN_PREFIX}{order.id}",
+        )
+        # created_at se fija al crear; se corrige después para ubicar el pedido en su día.
+        Order.objects.filter(pk=order.pk).update(status=order_status, created_at=placed_at)
